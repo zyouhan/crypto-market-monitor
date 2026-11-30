@@ -177,6 +177,29 @@ if (!gotLock) {
       return { action: "deny" };
     });
 
+    /**
+     * 应用菜单被移除后，Ctrl+R / F5 等默认快捷键也随之失效，
+     * 这里手动补上刷新能力：F5 / Ctrl+R 普通刷新，Ctrl+Shift+R 忽略缓存刷新。
+     */
+    mainWindow.webContents.on("before-input-event", (event, input) => {
+      if (input.type !== "keyDown" || input.isAutoRepeat) {
+        return;
+      }
+
+      const key = input.key.toLowerCase();
+      const withModifier = input.control || input.meta;
+
+      if (key === "f5" || (withModifier && key === "r")) {
+        event.preventDefault();
+
+        if (input.shift) {
+          mainWindow.webContents.reloadIgnoringCache();
+        } else {
+          mainWindow.webContents.reload();
+        }
+      }
+    });
+
     mainWindow.loadURL(monitorUrl).catch(() => {
       mainWindow
         .loadURL(FALLBACK_URL)
