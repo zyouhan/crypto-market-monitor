@@ -202,7 +202,9 @@ export function signalEventLabel(signal: {
 
     if (!pattern) {
       const candleCondition = signal.conditions?.find(
-        (condition) => condition.kind === "CANDLE_PATTERN"
+        (condition) =>
+          condition.kind === "CANDLE_PATTERN" ||
+          condition.kind === "SINGLE_CANDLE"
       );
       const displayValue = candleCondition?.display?.find(
         (item) => item.label === "形态"

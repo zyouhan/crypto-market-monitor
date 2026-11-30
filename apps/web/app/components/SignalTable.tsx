@@ -52,6 +52,10 @@ function conditionLabel(kind: string | null): string {
     return "风险控制";
   }
 
+  if (kind === "SINGLE_CANDLE") {
+    return "单根K线形态";
+  }
+
   if (kind === "KDJ_TIMING") {
     return "KDJ 极值（旧）";
   }

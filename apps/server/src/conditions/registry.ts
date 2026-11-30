@@ -2,6 +2,7 @@ import type { ConditionKind } from "../db/types";
 
 import { adxTrendDefinition } from "./adx-trend";
 import { candlePatternDefinition } from "./candle-pattern";
+import { singleCandleDefinition } from "./single-candle";
 import { emaCrossDefinition } from "./ema-cross";
 import { emaFastTurnDefinition } from "./ema-fast-turn";
 import { kdjExtremeDefinition } from "./kdj-extreme";
@@ -19,6 +20,7 @@ export const CONDITION_DEFINITIONS: Record<
 > = {
   EMA_CROSS: emaCrossDefinition,
   CANDLE_PATTERN: candlePatternDefinition,
+  SINGLE_CANDLE: singleCandleDefinition,
   KDJ_EXTREME: kdjExtremeDefinition,
   KDJ_JK_CROSS: kdjJkCrossDefinition,
   VOLUME_SPIKE: volumeSpikeDefinition,

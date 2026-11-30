@@ -8,6 +8,7 @@ import {
   cancelStopWatchesForDirection,
   createStopWatch,
   getActiveStopWatches,
+  getAllMonitorConditions,
   getMonitorById,
   getMonitorConditions,
   getEnabledMonitors,
@@ -51,6 +52,29 @@ const POLL_INTERVAL_MS = Math.max(
   Number(process.env.POLL_INTERVAL_MS) || 10000,
   5000
 );
+
+const rawClosePollInterval =
+  process.env.CLOSE_POLL_INTERVAL_MS?.trim();
+
+const configuredClosePollInterval = rawClosePollInterval
+  ? Number(rawClosePollInterval)
+  : NaN;
+
+const CLOSE_POLL_INTERVAL_MS =
+  Number.isFinite(configuredClosePollInterval) &&
+  configuredClosePollInterval >= 250
+    ? configuredClosePollInterval
+    : 1000;
+
+const SCAN_INTERVAL_MS = Math.min(
+  POLL_INTERVAL_MS,
+  CLOSE_POLL_INTERVAL_MS
+);
+
+const CLOSED_ONLY_CONDITION_KINDS = new Set<string>([
+  "CANDLE_PATTERN",
+  "SINGLE_CANDLE"
+]);
 
 const MAX_CONCURRENT_MONITORS = Math.min(
   Math.max(
@@ -137,9 +161,16 @@ function conditionInterval(
   return condition.interval || monitor.interval;
 }
 
+function isClosedOnlyCondition(
+  condition: MonitorConditionRecord
+): boolean {
+  return CLOSED_ONLY_CONDITION_KINDS.has(condition.kind);
+}
+
 function isMonitorDue(
   monitor: MonitorRecord,
-  now: number
+  now: number,
+  closedOnly = false
 ): boolean {
   if (monitor.last_processed_close_time === 0) {
     return true;
@@ -153,6 +184,10 @@ function isMonitorDue(
     )
   ) {
     return true;
+  }
+
+  if (closedOnly) {
+    return false;
   }
 
   if (
@@ -659,7 +694,8 @@ async function runMonitor(
     if (
       INTRADAY_INTERVAL_MS <= 0 ||
       monitor.interval === "1m" ||
-      !partial
+      !partial ||
+      conditions.some(isClosedOnlyCondition)
     ) {
       return;
     }
@@ -1159,11 +1195,24 @@ async function runMonitorCycle(forceIds?: number[]): Promise<void> {
         : getEnabledMonitors();
 
     const now = Date.now();
+    const closedOnlyMonitorIds = new Set<number>();
+
+    for (const condition of getAllMonitorConditions()) {
+      if (isClosedOnlyCondition(condition)) {
+        closedOnlyMonitorIds.add(condition.monitor_id);
+      }
+    }
 
     const dueMonitors =
       forceIds && forceIds.length > 0
         ? monitors
-        : monitors.filter((monitor) => isMonitorDue(monitor, now));
+        : monitors.filter((monitor) =>
+            isMonitorDue(
+              monitor,
+              now,
+              closedOnlyMonitorIds.has(monitor.id)
+            )
+          );
 
     health.lastTotalMonitors = monitors.length;
     health.lastDueMonitors = dueMonitors.length;
@@ -1276,7 +1325,7 @@ export function startWorker(): void {
   isStopped = false;
 
   console.log(
-    `[Worker] 启动，扫描间隔 ${POLL_INTERVAL_MS}ms，盘中间隔 ${
+    `[Worker] 启动，扫描间隔 ${SCAN_INTERVAL_MS}ms（收盘快检 ${CLOSE_POLL_INTERVAL_MS}ms），盘中间隔 ${
       INTRADAY_INTERVAL_MS > 0
         ? `${INTRADAY_INTERVAL_MS}ms`
         : "关闭"
@@ -1287,7 +1336,7 @@ export function startWorker(): void {
 
   timer = setInterval(() => {
     void runMonitorCycle();
-  }, POLL_INTERVAL_MS);
+  }, SCAN_INTERVAL_MS);
 }
 
 export function stopWorker(): void {

@@ -32,6 +32,8 @@ signals              信号：监控项、条件快照、周期、方向、通�
 
 - 行情接口会额外返回当前未完成 K 线，指标按“已收盘 K 线 + 当前未完成 K 线”计算；
 - 只有与监控项检查周期相同的条件使用未完成 K 线；更高/更低周期条件仍使用最近已收盘数据；
+- **包含 `CANDLE_PATTERN` 或 `SINGLE_CANDLE` 条件的监控项不做盘中评估**，只在 K 线收盘后计算；
+- 收盘后由 1 秒快检节拍处理（`CLOSE_POLL_INTERVAL_MS`，默认 1000ms），实际扫描间隔取 `min(POLL_INTERVAL_MS, CLOSE_POLL_INTERVAL_MS)`；
 - 盘中信号按 `signals.candle_time` 去重，同一根 K 线同一事件类型最多触发一次；
 - 信号的 `event_time` 是实际检测时间，通知和列表会标记「盘中」；止损观察从该 K 线收盘后开始，避免使用入场前的高低价；
 - 未完成 K 线可能随后回落，盘中信号可能事后消失，这是预期行为；
@@ -137,7 +139,17 @@ signals              信号：监控项、条件快照、周期、方向、通�
 - 默认启用质量过滤：最小振幅 0.8 ATR、最小实体 0.25 ATR、最小量比 0.9、同方向冷却 5 根、EMA20 趋势背景；
 - 数值设为 0 或关闭趋势过滤，可放宽信号；
 - 只检查已收盘 K 线，不依赖未来数据；
-- 不再包含单根 K 线形态。
+- 不再包含单根 K 线形态；
+- 含该条件的监控项只在收盘时检查，不参与盘中评估。
+
+### `SINGLE_CANDLE`
+
+- 参数：`patterns` 多选；`dojiBodyRatio`（默认 0.10）、`longShadowRatio`（0.50）、`smallBodyRatio`（0.30）、`oppositeShadowRatio`（0.20）、`spinningShadowRatio`（0.20）；`neutralSide`（`auto` / `top` / `bottom`）；`minRangeAtr`、`minVolumeRatio`（默认 0，关闭）；`cooldownBars`（默认 3）；`trendFilter`（默认关闭）；
+- 形态：十字星、长上影线、长下影线、锤子线、流星线、纺锤线；
+- 十字星/纺锤线默认按前一根收盘相对 EMA20 定向：上方见顶、下方见底；也可固定方向；
+- 默认形态优先：不做 ATR/量能/趋势过滤，同方向冷却 3 根；所有过滤可开启；
+- **只在收盘 K 线上计算**：含该条件的监控项不做盘中评估，收盘后 1 秒级快检处理；
+- 与 `CANDLE_PATTERN`（两根/三根）互相独立，可同时添加到同一监控项。
 
 ### `KDJ_JK_CROSS`
 
@@ -356,6 +368,7 @@ OKX_BASE_URL=https://www.okx.com
 BINANCE_BASE_URL=https://fapi.binance.com
 PROXY_URL=
 INTRADAY_INTERVAL_MS=60000
+CLOSE_POLL_INTERVAL_MS=1000
 ```
 
 ## 数据库迁移

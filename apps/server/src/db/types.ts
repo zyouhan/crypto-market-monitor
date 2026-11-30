@@ -19,6 +19,7 @@ export type ConditionKind =
   | "MACD_DIF_ZERO"
   | "KDJ_JK_CROSS"
   | "CANDLE_PATTERN"
+  | "SINGLE_CANDLE"
   | "ADX_TREND"
   | "EMA_FAST_TURN";
 
