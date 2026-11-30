@@ -116,6 +116,9 @@ export function MonitorModal({
   const [soundEnabled, setSoundEnabled] = useState(
     item ? item.sound_enabled === 1 : true
   );
+  const [desktopNotifyEnabled, setDesktopNotifyEnabled] = useState(
+    item ? item.desktop_notify_enabled === 1 : true
+  );
   const [trackStats, setTrackStats] = useState(
     item ? item.track_stats === 1 : false
   );
@@ -295,6 +298,7 @@ export function MonitorModal({
         enabled,
         wechat_enabled: wechatEnabled,
         sound_enabled: soundEnabled,
+        desktop_notify_enabled: desktopNotifyEnabled,
         preset_id: presetId,
         preset_name: presetName,
         track_stats: trackStats,
@@ -594,6 +598,20 @@ export function MonitorModal({
                 <span className="toggle-thumb" />
               </span>
               <span>声音提醒</span>
+            </label>
+
+            <label className="toggle-chip">
+              <input
+                type="checkbox"
+                checked={desktopNotifyEnabled}
+                onChange={(event) =>
+                  setDesktopNotifyEnabled(event.target.checked)
+                }
+              />
+              <span className="toggle-track">
+                <span className="toggle-thumb" />
+              </span>
+              <span>Windows 系统通知</span>
             </label>
 
             <span className="serverchan-note">

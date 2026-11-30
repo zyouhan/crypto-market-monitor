@@ -30,6 +30,7 @@ interface MonitorRowProps {
       enabled?: boolean;
       wechat_enabled?: boolean;
       sound_enabled?: boolean;
+      desktop_notify_enabled?: boolean;
     }
   ) => void;
   onEdit: (item: MonitorItem) => void;
@@ -393,6 +394,19 @@ export function MonitorRow({
                 }
               />
               声音
+            </label>
+
+            <label className="switch-chip" title="Windows 系统通知">
+              <input
+                type="checkbox"
+                checked={item.desktop_notify_enabled === 1}
+                onChange={(event) =>
+                  onToggle(item.id, {
+                    desktop_notify_enabled: event.target.checked
+                  })
+                }
+              />
+              系统通知
             </label>
 
             <button

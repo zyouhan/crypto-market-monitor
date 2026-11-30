@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 /**
  * v5 表结构。
@@ -26,6 +26,7 @@ const V5_SCHEMA_SQL = `
     enabled INTEGER NOT NULL DEFAULT 1,
     wechat_enabled INTEGER NOT NULL DEFAULT 1,
     sound_enabled INTEGER NOT NULL DEFAULT 1,
+    desktop_notify_enabled INTEGER NOT NULL DEFAULT 1,
 
     last_price REAL,
     last_price_time INTEGER,
@@ -325,6 +326,12 @@ const V5_SCHEMA_SQL = `
 
 export function applySchema(database: Database.Database): void {
   database.exec(V5_SCHEMA_SQL);
+
+  if (!hasColumn(database, "monitors", "desktop_notify_enabled")) {
+    database.exec(
+      "ALTER TABLE monitors ADD COLUMN desktop_notify_enabled INTEGER NOT NULL DEFAULT 1"
+    );
+  }
 
   if (!hasColumn(database, "trade_records", "self_check_id")) {
     database.exec(

@@ -1,5 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
+import {
+  prepareDesktopNotifications,
+  showTestNotification,
+  type DesktopNotifySettings
+} from "../lib/desktop-notify";
 import {
   playSignalSound,
   unlockAudio,
@@ -10,6 +17,13 @@ import {
 interface SoundSettingsProps {
   value: SoundAlertSettings;
   onChange: (value: SoundAlertSettings) => void;
+  notifyValue: DesktopNotifySettings;
+  onNotifyChange: (value: DesktopNotifySettings) => void;
+}
+
+interface NotifyStatus {
+  tone: "ok" | "error";
+  text: string;
 }
 
 const SOUND_TYPES: Array<{
@@ -66,8 +80,13 @@ const SOUND_TYPES: Array<{
 
 export function SoundSettings({
   value,
-  onChange
+  onChange,
+  notifyValue,
+  onNotifyChange
 }: SoundSettingsProps) {
+  const [notifyStatus, setNotifyStatus] =
+    useState<NotifyStatus | null>(null);
+
   function update(
     patch: Partial<SoundAlertSettings>
   ): void {
@@ -109,13 +128,48 @@ export function SoundSettings({
     playSignalSound(kind);
   }
 
+  async function handleNotifyChange(
+    checked: boolean
+  ): Promise<void> {
+    if (!checked) {
+      onNotifyChange({ enabled: false });
+      setNotifyStatus(null);
+      return;
+    }
+
+    setNotifyStatus(null);
+
+    const result = await prepareDesktopNotifications();
+
+    if (!result.ok) {
+      onNotifyChange({ enabled: false });
+      setNotifyStatus({
+        tone: "error",
+        text: result.message ?? "系统通知开启失败"
+      });
+      return;
+    }
+
+    onNotifyChange({ enabled: true });
+    showTestNotification();
+    setNotifyStatus({
+      tone: "ok",
+      text: "已开启，测试通知已发送"
+    });
+  }
+
+  function handleNotifyTest(): void {
+    showTestNotification();
+    setNotifyStatus({ tone: "ok", text: "测试通知已发送" });
+  }
+
   return (
     <section className="panel">
       <div className="panel-header">
         <div>
-          <div className="panel-title">声音提醒设置</div>
+          <div className="panel-title">本机提醒设置</div>
           <div className="panel-subtitle">
-            不同信号类型使用不同提示音
+            声音提示与 Windows 系统通知
           </div>
         </div>
 
@@ -124,7 +178,7 @@ export function SoundSettings({
             value.enabled ? "on" : ""
           }`}
         >
-          {value.enabled ? "已开启" : "已关闭"}
+          {value.enabled ? "声音已开启" : "声音已关闭"}
         </span>
       </div>
 
@@ -199,8 +253,41 @@ export function SoundSettings({
         </div>
       </div>
 
+      <div className="notify-controls">
+        <label className="toggle-chip">
+          <input
+            type="checkbox"
+            checked={notifyValue.enabled}
+            onChange={(event) =>
+              void handleNotifyChange(event.target.checked)
+            }
+          />
+          <span className="toggle-track">
+            <span className="toggle-thumb" />
+          </span>
+          <span>Windows 系统通知</span>
+        </label>
+
+        <button
+          type="button"
+          className="notify-test"
+          disabled={!notifyValue.enabled}
+          onClick={handleNotifyTest}
+        >
+          发送测试通知
+        </button>
+
+        {notifyStatus ? (
+          <span className={`notify-status ${notifyStatus.tone}`}>
+            {notifyStatus.text}
+          </span>
+        ) : null}
+      </div>
+
       <div className="panel-subtitle sound-hint">
         保持本页标签打开即可在后台响铃；完全关闭页面后无法播放。浏览器限制自动播放，首次使用请点击“试听”或开关解锁声音。
+        系统通知在这里只是总开关，还需在具体监控项的「系统通知」开关里开启；通知走 Windows
+        通知中心，受系统“专注助手/勿扰模式”影响。关闭窗口后两种提醒都不再触发。
       </div>
     </section>
   );

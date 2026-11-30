@@ -391,6 +391,11 @@ monitorsRouter.post("/", (req, res) => {
       true,
       "声音提醒开关"
     );
+    const desktopNotifyEnabled = readFlag(
+      body.desktop_notify_enabled,
+      true,
+      "系统通知开关"
+    );
     const presetId =
       typeof body.preset_id === "string" && body.preset_id.trim()
         ? body.preset_id.trim().slice(0, 64)
@@ -420,6 +425,7 @@ monitorsRouter.post("/", (req, res) => {
         enabled,
         wechatEnabled,
         soundEnabled,
+        desktopNotifyEnabled,
         presetId,
         presetName,
         trackStats,
@@ -495,6 +501,11 @@ monitorsRouter.put("/:id", (req, res) => {
       existing.sound_enabled === 1,
       "声音提醒开关"
     );
+    const desktopNotifyEnabled = readFlag(
+      body.desktop_notify_enabled,
+      existing.desktop_notify_enabled === 1,
+      "系统通知开关"
+    );
     const trackStats = readFlag(
       body.track_stats,
       existing.track_stats === 1,
@@ -545,6 +556,7 @@ monitorsRouter.put("/:id", (req, res) => {
         enabled,
         wechatEnabled,
         soundEnabled,
+        desktopNotifyEnabled,
         trackStats,
         referenceIntervals: JSON.stringify(referenceIntervals),
         presetId,
@@ -633,6 +645,11 @@ monitorsRouter.patch("/:id", (req, res) => {
       existing.sound_enabled === 1,
       "声音提醒开关"
     );
+    const desktopNotifyEnabled = readFlag(
+      body.desktop_notify_enabled,
+      existing.desktop_notify_enabled === 1,
+      "系统通知开关"
+    );
     const trackStats = readFlag(
       body.track_stats,
       existing.track_stats === 1,
@@ -646,6 +663,7 @@ monitorsRouter.patch("/:id", (req, res) => {
       enabled,
       wechatEnabled,
       soundEnabled,
+      desktopNotifyEnabled,
       trackStats,
       referenceIntervals: JSON.stringify(
         parseReferenceIntervals(existing.reference_intervals)

@@ -871,6 +871,48 @@ td {
   margin-top: 12px;
 }
 
+.notify-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.notify-test {
+  padding: 5px 10px;
+  font-size: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.notify-test:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--blue);
+}
+
+.notify-test:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.notify-status {
+  font-size: 12px;
+}
+
+.notify-status.ok {
+  color: var(--green);
+}
+
+.notify-status.error {
+  color: var(--red);
+}
+
 .sound-controls-row {
   display: flex;
   flex-wrap: wrap;

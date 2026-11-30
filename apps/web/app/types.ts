@@ -347,6 +347,7 @@ export interface MonitorItem {
   enabled: number;
   wechat_enabled: number;
   sound_enabled: number;
+  desktop_notify_enabled: number;
   last_price: number | null;
   last_price_time: number | null;
   last_processed_close_time: number;
@@ -393,6 +394,7 @@ export interface SaveMonitorPayload {
   enabled: boolean;
   wechat_enabled: boolean;
   sound_enabled: boolean;
+  desktop_notify_enabled: boolean;
   preset_id?: string | null;
   preset_name?: string | null;
   track_stats: boolean;

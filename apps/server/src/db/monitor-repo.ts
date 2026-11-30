@@ -102,6 +102,7 @@ export function insertMonitor(input: {
   enabled: number;
   wechatEnabled: number;
   soundEnabled: number;
+  desktopNotifyEnabled: number;
   presetId?: string | null;
   presetName?: string | null;
   trackStats?: number;
@@ -121,9 +122,10 @@ export function insertMonitor(input: {
       enabled,
       wechat_enabled,
       sound_enabled,
+      desktop_notify_enabled,
       created_at,
       updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.name,
     input.symbol,
@@ -135,6 +137,7 @@ export function insertMonitor(input: {
     input.enabled,
     input.wechatEnabled,
     input.soundEnabled,
+    input.desktopNotifyEnabled,
     now,
     now
   );
@@ -187,6 +190,7 @@ export function updateMonitorFields(input: {
   enabled: number;
   wechatEnabled: number;
   soundEnabled: number;
+  desktopNotifyEnabled: number;
   trackStats: number;
   referenceIntervals: string;
   presetId: string | null;
@@ -202,6 +206,7 @@ export function updateMonitorFields(input: {
       enabled = ?,
       wechat_enabled = ?,
       sound_enabled = ?,
+      desktop_notify_enabled = ?,
       track_stats = ?,
       reference_intervals = ?,
       updated_at = ?
@@ -214,6 +219,7 @@ export function updateMonitorFields(input: {
     input.enabled,
     input.wechatEnabled,
     input.soundEnabled,
+    input.desktopNotifyEnabled,
     input.trackStats,
     input.referenceIntervals,
     Date.now(),

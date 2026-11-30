@@ -18,6 +18,7 @@ interface MonitorListProps {
       enabled?: boolean;
       wechat_enabled?: boolean;
       sound_enabled?: boolean;
+      desktop_notify_enabled?: boolean;
     }
   ) => void;
   onEdit: (item: MonitorItem) => void;
@@ -35,6 +36,7 @@ interface MonitorListProps {
     patch: {
       wechat_enabled?: boolean;
       sound_enabled?: boolean;
+      desktop_notify_enabled?: boolean;
     }
   ) => Promise<void>;
 }
@@ -44,6 +46,8 @@ type NotifyAction =
   | "wechat_off"
   | "sound_on"
   | "sound_off"
+  | "desktop_on"
+  | "desktop_off"
   | "all_off";
 
 const NOTIFY_ACTIONS: Array<{
@@ -54,12 +58,18 @@ const NOTIFY_ACTIONS: Array<{
   { value: "wechat_off", label: "微信通知：关闭" },
   { value: "sound_on", label: "声音提醒：开启" },
   { value: "sound_off", label: "声音提醒：关闭" },
-  { value: "all_off", label: "微信 + 声音：全部关闭" }
+  { value: "desktop_on", label: "系统通知：开启" },
+  { value: "desktop_off", label: "系统通知：关闭" },
+  {
+    value: "all_off",
+    label: "微信 + 声音 + 系统通知：全部关闭"
+  }
 ];
 
 function notifyPatch(action: NotifyAction): {
   wechat_enabled?: boolean;
   sound_enabled?: boolean;
+  desktop_notify_enabled?: boolean;
 } {
   switch (action) {
     case "wechat_on":
@@ -70,10 +80,15 @@ function notifyPatch(action: NotifyAction): {
       return { sound_enabled: true };
     case "sound_off":
       return { sound_enabled: false };
+    case "desktop_on":
+      return { desktop_notify_enabled: true };
+    case "desktop_off":
+      return { desktop_notify_enabled: false };
     case "all_off":
       return {
         wechat_enabled: false,
-        sound_enabled: false
+        sound_enabled: false,
+        desktop_notify_enabled: false
       };
   }
 }

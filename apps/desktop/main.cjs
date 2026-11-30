@@ -1,9 +1,26 @@
-const { app, BrowserWindow, Menu, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Notification,
+  ipcMain,
+  shell
+} = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const DEFAULT_URL = "http://localhost:3000";
 const FALLBACK_URL = "http://***prod-url***/";
+const NOTIFY_TITLE_LIMIT = 120;
+const NOTIFY_BODY_LIMIT = 300;
+
+function sanitizeText(value, limit) {
+  if (typeof value !== "string") {
+    return "";
+  }
+
+  return value.trim().slice(0, limit);
+}
 
 function readConfiguredUrl() {
   const candidates = [
@@ -60,6 +77,63 @@ if (!gotLock) {
   app.quit();
 } else {
   let mainWindow = null;
+
+  function focusMainWindow() {
+    if (!mainWindow) {
+      return;
+    }
+
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+
+    mainWindow.show();
+    mainWindow.focus();
+  }
+
+  ipcMain.handle("notify:prepare", () => {
+    if (process.platform !== "win32") {
+      return { ok: false, message: "系统通知仅支持 Windows" };
+    }
+
+    return Notification.isSupported()
+      ? { ok: true }
+      : { ok: false, message: "当前系统不支持通知" };
+  });
+
+  ipcMain.handle("notify:show", (_event, payload) => {
+    if (
+      process.platform !== "win32" ||
+      !Notification.isSupported()
+    ) {
+      return { ok: false, message: "当前系统不支持通知" };
+    }
+
+    const title = sanitizeText(
+      payload && payload.title,
+      NOTIFY_TITLE_LIMIT
+    );
+    const body = sanitizeText(
+      payload && payload.body,
+      NOTIFY_BODY_LIMIT
+    );
+
+    if (!title) {
+      return { ok: false, message: "通知标题为空" };
+    }
+
+    const notification = new Notification({
+      title,
+      body,
+      silent: true
+    });
+
+    notification.on("click", focusMainWindow);
+    notification.show();
+
+    return { ok: true };
+  });
+
   const monitorUrl = normalizeUrl(
     process.env.MONITOR_URL || readConfiguredUrl()
   );
@@ -77,6 +151,7 @@ if (!gotLock) {
       backgroundColor: "#080d14",
       show: false,
       webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
         backgroundThrottling: false,
         contextIsolation: true,
         nodeIntegration: false,

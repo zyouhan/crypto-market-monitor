@@ -12,6 +12,14 @@ import {
 } from "react";
 
 import { api } from "../lib/api";
+import {
+  DEFAULT_DESKTOP_NOTIFY_SETTINGS,
+  isDesktopNotifySupported,
+  loadDesktopNotifySettings,
+  saveDesktopNotifySettings,
+  showSignalNotification,
+  type DesktopNotifySettings
+} from "../lib/desktop-notify";
 import { isAlertSignal } from "../lib/format";
 import {
   DEFAULT_SOUND_ALERT_SETTINGS,
@@ -34,6 +42,8 @@ interface MonitorRuntimeValue {
   dismissToast: (id: number) => void;
   soundSettings: SoundAlertSettings;
   updateSoundSettings: (settings: SoundAlertSettings) => void;
+  notifySettings: DesktopNotifySettings;
+  updateNotifySettings: (settings: DesktopNotifySettings) => void;
 }
 
 const MonitorRuntimeContext =
@@ -56,6 +66,15 @@ export function MonitorRuntimeProvider({
       return loadSoundAlertSettings();
     });
   const soundSettingsRef = useRef(soundSettings);
+  const [notifySettings, setNotifySettings] =
+    useState<DesktopNotifySettings>(() => {
+      if (typeof window === "undefined") {
+        return { ...DEFAULT_DESKTOP_NOTIFY_SETTINGS };
+      }
+
+      return loadDesktopNotifySettings();
+    });
+  const notifySettingsRef = useRef(notifySettings);
   const seenSignalIdsRef = useRef<Set<number> | null>(null);
   const inFlightRef = useRef(false);
 
@@ -127,6 +146,30 @@ export function MonitorRuntimeProvider({
         playSignalSound(soundKind);
       }
 
+      if (
+        notifySettingsRef.current.enabled &&
+        isDesktopNotifySupported()
+      ) {
+        let shown = 0;
+
+        for (const signal of fresh) {
+          if (shown >= 3) {
+            break;
+          }
+
+          const monitor = signal.monitor_id
+            ? monitorById.get(signal.monitor_id)
+            : undefined;
+
+          if (monitor?.desktop_notify_enabled !== 1) {
+            continue;
+          }
+
+          showSignalNotification(signal, monitor);
+          shown += 1;
+        }
+      }
+
       setToasts((current) =>
         [...current, ...fresh].slice(-4)
       );
@@ -140,6 +183,10 @@ export function MonitorRuntimeProvider({
   useEffect(() => {
     soundSettingsRef.current = soundSettings;
   }, [soundSettings]);
+
+  useEffect(() => {
+    notifySettingsRef.current = notifySettings;
+  }, [notifySettings]);
 
   useEffect(() => {
     void load();
@@ -202,6 +249,15 @@ export function MonitorRuntimeProvider({
     []
   );
 
+  const updateNotifySettings = useCallback(
+    (next: DesktopNotifySettings) => {
+      notifySettingsRef.current = next;
+      setNotifySettings(next);
+      saveDesktopNotifySettings(next);
+    },
+    []
+  );
+
   const value = useMemo(
     () => ({
       monitors,
@@ -215,14 +271,18 @@ export function MonitorRuntimeProvider({
           current.filter((signal) => signal.id !== id)
         ),
       soundSettings,
-      updateSoundSettings
+      updateSoundSettings,
+      notifySettings,
+      updateNotifySettings
     }),
     [
       monitors,
       alerts,
       toasts,
       soundSettings,
-      updateSoundSettings
+      updateSoundSettings,
+      notifySettings,
+      updateNotifySettings
     ]
   );
 

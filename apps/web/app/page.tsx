@@ -59,7 +59,9 @@ export default function HomePage() {
   const {
     alerts,
     soundSettings,
-    updateSoundSettings
+    updateSoundSettings,
+    notifySettings,
+    updateNotifySettings
   } = useMonitorRuntime();
   const confirm = useConfirm();
 
@@ -289,6 +291,7 @@ export default function HomePage() {
       enabled?: boolean;
       wechat_enabled?: boolean;
       sound_enabled?: boolean;
+      desktop_notify_enabled?: boolean;
     }
   ) {
     try {
@@ -478,6 +481,7 @@ export default function HomePage() {
     patch: {
       wechat_enabled?: boolean;
       sound_enabled?: boolean;
+      desktop_notify_enabled?: boolean;
     }
   ): Promise<void> {
     if (ids.length === 0) {
@@ -760,6 +764,8 @@ export default function HomePage() {
       <SoundSettings
         value={soundSettings}
         onChange={updateSoundSettings}
+        notifyValue={notifySettings}
+        onNotifyChange={updateNotifySettings}
       />
 
       <section className="panel">
