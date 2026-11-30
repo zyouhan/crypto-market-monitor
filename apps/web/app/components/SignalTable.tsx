@@ -453,7 +453,7 @@ export function SignalTable({
           <table>
             <thead>
               <tr>
-                <th>时间</th>
+                <th>触发时间</th>
                 <th>标的</th>
                 <th>K 线</th>
                 <th>监控项</th>
@@ -470,7 +470,7 @@ export function SignalTable({
               {filtered.map((signal) => (
                 <tr key={signal.id}>
                   <td>
-                    {formatTime(signal.event_time)}
+                    {formatTime(signal.created_at)}
                     {isRealtimeSignal(signal.payload) ? (
                       <span className="realtime-tag">盘中</span>
                     ) : null}

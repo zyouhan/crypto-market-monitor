@@ -307,7 +307,7 @@ export function MonitorRow({
               </div>
               <div className="row-signal-meta">
                 {formatPrice(latestSignal.price)} ·{" "}
-                {formatTime(latestSignal.event_time)}
+                {formatTime(latestSignal.created_at)}
                 {isRealtimeSignal(latestSignal.payload)
                   ? "（盘中）"
                   : ""}

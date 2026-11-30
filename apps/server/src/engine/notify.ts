@@ -252,7 +252,7 @@ export function buildMonitorMessage(
     `监控项：${signal.monitor_name ?? monitor.name}`,
     `方向：${displayDirection(signal)}`,
     `触发价格：${formatNumber(signal.price)}`,
-    `触发时间：${formatTime(signal.event_time)}`,
+    `触发时间：${formatTime(signal.created_at)}`,
     ...(realtime
       ? ["检测方式：盘中（K 线未收盘）"]
       : []),

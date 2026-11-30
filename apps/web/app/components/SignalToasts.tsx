@@ -83,7 +83,7 @@ export function SignalToasts({
             </div>
 
             <div className="toast-time">
-              {formatTime(signal.event_time)}
+              {formatTime(signal.created_at)}
               {isRealtimeSignal(signal.payload)
                 ? "（盘中）"
                 : ""}

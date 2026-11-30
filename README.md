@@ -35,7 +35,7 @@ signals              信号：监控项、条件快照、周期、方向、通�
 - **包含 `CANDLE_PATTERN` 或 `SINGLE_CANDLE` 条件的监控项不做盘中评估**，只在 K 线收盘后计算；
 - 收盘后由 1 秒快检节拍处理（`CLOSE_POLL_INTERVAL_MS`，默认 1000ms），实际扫描间隔取 `min(POLL_INTERVAL_MS, CLOSE_POLL_INTERVAL_MS)`；
 - 盘中信号按 `signals.candle_time` 去重，同一根 K 线同一事件类型最多触发一次；
-- 信号的 `event_time` 是实际检测时间，通知和列表会标记「盘中」；止损观察从该 K 线收盘后开始，避免使用入场前的高低价；
+- 盘中信号的 `event_time` 是实际检测时间；收盘信号的 `event_time` 是该 K 线最后一毫秒（如 20:19:59.999），不是触发时间。通知和列表展示 `created_at`（实际触发时间），`event_time` / `candle_time` 仍用于去重、统计和止损观察；盘中信号会标记「盘中」；
 - 未完成 K 线可能随后回落，盘中信号可能事后消失，这是预期行为；
 - `1m` 监控项不额外盘中检测；`INTRADAY_INTERVAL_MS=0` 可整体关闭。
 
