@@ -271,20 +271,65 @@ function shortDateText(ms: number): string {
   return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
-/**
- * K 线区间的可读文本，例如 `12:00-13:00`。
- *
- * candle_time 存的是收盘时刻（末毫秒），展示时换算成左闭右开的区间终点，
- * 这样 12:00-13:00 的 K 线显示为 13:00 而不是 12:59。
- */
-export function signalCandleRange(signal: {
+interface CandleSignalShape {
   interval?: string | null;
   candle_time?: number | null;
   payload?: Record<string, unknown> | null;
-}): string | null {
-  const closeTime = signal.candle_time;
+  primary_condition?: string | null;
+  conditions?: Array<{
+    kind?: string;
+    role?: string;
+    interval?: string;
+    time?: number | null;
+  }>;
+}
 
-  if (typeof closeTime !== "number" || !Number.isFinite(closeTime)) {
+/**
+ * 触发条件所在 K 线的收盘时刻。
+ *
+ * 信号的 candle_time 取的是「入场周期」那根 K 线的收盘，
+ * 当触发条件使用更高级别（例如 5m 入场 + 15m 形态）时，两者不是同一根 K 线，
+ * 这里优先用触发条件快照里的时间，保证区间对齐到该级别的固定 K 线。
+ */
+function resolveCandleCloseTime(
+  signal: CandleSignalShape
+): number | null {
+  const interval = signalIntervalLabel(signal);
+  const triggers = (signal.conditions ?? []).filter(
+    (condition) =>
+      condition.role === "trigger" &&
+      condition.interval === interval &&
+      typeof condition.time === "number" &&
+      condition.time > 0
+  );
+  const primary =
+    triggers.find(
+      (condition) =>
+        signal.primary_condition &&
+        condition.kind === signal.primary_condition
+    ) ?? triggers[0];
+
+  if (primary && typeof primary.time === "number") {
+    return primary.time;
+  }
+
+  return typeof signal.candle_time === "number" &&
+    Number.isFinite(signal.candle_time)
+    ? signal.candle_time
+    : null;
+}
+
+/**
+ * K 线区间的可读文本，例如 `12:00-13:00`。
+ *
+ * 收盘时刻换算成左闭右开的区间终点，这样 12:00-13:00 的 K 线显示 13:00 而不是 12:59。
+ */
+export function signalCandleRange(
+  signal: CandleSignalShape
+): string | null {
+  const closeTime = resolveCandleCloseTime(signal);
+
+  if (closeTime === null) {
     return null;
   }
 
@@ -321,11 +366,9 @@ export function signalCandleRange(signal: {
   )}`;
 }
 
-export function signalCandleLabel(signal: {
-  interval?: string | null;
-  candle_time?: number | null;
-  payload?: Record<string, unknown> | null;
-}): string {
+export function signalCandleLabel(
+  signal: CandleSignalShape
+): string {
   const label = signalIntervalLabel(signal);
   const range = signalCandleRange(signal);
 
