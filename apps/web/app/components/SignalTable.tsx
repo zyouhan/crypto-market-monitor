@@ -7,6 +7,7 @@ import {
   formatPrice,
   formatTime,
   isRealtimeSignal,
+  signalCandleLabel,
   signalIntervalLabel
 } from "../lib/format";
 import type { MonitorItem, MonitorSignalItem } from "../types";
@@ -476,7 +477,9 @@ export function SignalTable({
                     ) : null}
                   </td>
                   <td>{signal.symbol}</td>
-                  <td>{signalIntervalLabel(signal)}</td>
+                  <td className="signal-candle-cell">
+                    {signalCandleLabel(signal)}
+                  </td>
                   <td>{signal.monitor_name ?? "历史记录"}</td>
                   <td>{conditionLabel(signal.primary_condition)}</td>
                   <td className="signal-trigger-detail">

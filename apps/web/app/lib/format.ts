@@ -237,6 +237,92 @@ export function signalIntervalLabel(signal: {
   return signal.interval ?? "--";
 }
 
+const INTERVAL_DURATION_MS: Record<string, number> = {
+  "1m": 60 * 1000,
+  "3m": 3 * 60 * 1000,
+  "5m": 5 * 60 * 1000,
+  "15m": 15 * 60 * 1000,
+  "30m": 30 * 60 * 1000,
+  "1h": 60 * 60 * 1000,
+  "2h": 2 * 60 * 60 * 1000,
+  "4h": 4 * 60 * 60 * 1000,
+  "6h": 6 * 60 * 60 * 1000,
+  "8h": 8 * 60 * 60 * 1000,
+  "12h": 12 * 60 * 60 * 1000,
+  "1d": 24 * 60 * 60 * 1000,
+  "3d": 3 * 24 * 60 * 60 * 1000,
+  "1w": 7 * 24 * 60 * 60 * 1000,
+  "1M": 30 * 24 * 60 * 60 * 1000
+};
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function clockText(ms: number): string {
+  const date = new Date(ms);
+
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function shortDateText(ms: number): string {
+  const date = new Date(ms);
+
+  return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/**
+ * K 线周期的可读区间，例如 `1h(12:00-13:00)`。
+ *
+ * candle_time 存的是收盘时刻（末毫秒），展示时换算成左闭右开的区间终点，
+ * 这样 12:00-13:00 的 K 线显示为 13:00 而不是 12:59。
+ */
+export function signalCandleLabel(signal: {
+  interval?: string | null;
+  candle_time?: number | null;
+  payload?: Record<string, unknown> | null;
+}): string {
+  const label = signalIntervalLabel(signal);
+  const closeTime = signal.candle_time;
+
+  if (typeof closeTime !== "number" || !Number.isFinite(closeTime)) {
+    return label;
+  }
+
+  const duration = INTERVAL_DURATION_MS[label];
+
+  if (!duration) {
+    return label;
+  }
+
+  const end = closeTime + 1;
+  const start = end - duration;
+
+  if (label === "1M") {
+    const date = new Date(closeTime);
+
+    return `${label}(${date.getFullYear()}-${pad2(
+      date.getMonth() + 1
+    )})`;
+  }
+
+  if (duration >= 24 * 60 * 60 * 1000) {
+    return `${label}(${shortDateText(start)})`;
+  }
+
+  const sameDay =
+    new Date(start).toDateString() ===
+    new Date(end).toDateString();
+
+  if (sameDay) {
+    return `${label}(${clockText(start)}-${clockText(end)})`;
+  }
+
+  return `${label}(${clockText(start)}-${shortDateText(
+    end
+  )} ${clockText(end)})`;
+}
+
 export function directionLabel(
   direction: string | null
 ): string {
