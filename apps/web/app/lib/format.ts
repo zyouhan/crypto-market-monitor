@@ -272,27 +272,27 @@ function shortDateText(ms: number): string {
 }
 
 /**
- * K 线周期的可读区间，例如 `1h(12:00-13:00)`。
+ * K 线区间的可读文本，例如 `12:00-13:00`。
  *
  * candle_time 存的是收盘时刻（末毫秒），展示时换算成左闭右开的区间终点，
  * 这样 12:00-13:00 的 K 线显示为 13:00 而不是 12:59。
  */
-export function signalCandleLabel(signal: {
+export function signalCandleRange(signal: {
   interval?: string | null;
   candle_time?: number | null;
   payload?: Record<string, unknown> | null;
-}): string {
-  const label = signalIntervalLabel(signal);
+}): string | null {
   const closeTime = signal.candle_time;
 
   if (typeof closeTime !== "number" || !Number.isFinite(closeTime)) {
-    return label;
+    return null;
   }
 
+  const label = signalIntervalLabel(signal);
   const duration = INTERVAL_DURATION_MS[label];
 
   if (!duration) {
-    return label;
+    return null;
   }
 
   const end = closeTime + 1;
@@ -301,13 +301,11 @@ export function signalCandleLabel(signal: {
   if (label === "1M") {
     const date = new Date(closeTime);
 
-    return `${label}(${date.getFullYear()}-${pad2(
-      date.getMonth() + 1
-    )})`;
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
   }
 
   if (duration >= 24 * 60 * 60 * 1000) {
-    return `${label}(${shortDateText(start)})`;
+    return shortDateText(start);
   }
 
   const sameDay =
@@ -315,12 +313,23 @@ export function signalCandleLabel(signal: {
     new Date(end).toDateString();
 
   if (sameDay) {
-    return `${label}(${clockText(start)}-${clockText(end)})`;
+    return `${clockText(start)}-${clockText(end)}`;
   }
 
-  return `${label}(${clockText(start)}-${shortDateText(
+  return `${clockText(start)}-${shortDateText(end)} ${clockText(
     end
-  )} ${clockText(end)})`;
+  )}`;
+}
+
+export function signalCandleLabel(signal: {
+  interval?: string | null;
+  candle_time?: number | null;
+  payload?: Record<string, unknown> | null;
+}): string {
+  const label = signalIntervalLabel(signal);
+  const range = signalCandleRange(signal);
+
+  return range ? `${label}(${range})` : label;
 }
 
 export function directionLabel(

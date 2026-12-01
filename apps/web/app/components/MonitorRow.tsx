@@ -7,6 +7,7 @@ import {
   formatPrice,
   formatTime,
   isRealtimeSignal,
+  signalCandleRange,
   signalEventLabel,
   signalIntervalLabel
 } from "../lib/format";
@@ -307,11 +308,16 @@ export function MonitorRow({
                 {signalEventLabel(latestSignal)}
               </div>
               <div className="row-signal-meta">
-                {formatPrice(latestSignal.price)} ·{" "}
+                {formatPrice(latestSignal.price)} · 触发{" "}
                 {formatTime(latestSignal.created_at)}
                 {isRealtimeSignal(latestSignal.payload)
                   ? "（盘中）"
                   : ""}
+              </div>
+              <div className="row-signal-meta row-signal-candle">
+                K线{" "}
+                {signalCandleRange(latestSignal) ??
+                  signalIntervalLabel(latestSignal)}
               </div>
             </>
           ) : (

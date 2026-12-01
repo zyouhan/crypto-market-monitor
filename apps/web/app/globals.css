@@ -1422,6 +1422,11 @@ td {
   overflow-wrap: anywhere;
 }
 
+.row-signal-candle {
+  margin-top: 2px;
+  font-size: 11px;
+}
+
 .row-empty {
   color: var(--muted);
   font-size: 12px;

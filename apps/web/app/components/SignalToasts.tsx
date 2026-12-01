@@ -4,8 +4,8 @@ import {
   formatPrice,
   formatTime,
   isRealtimeSignal,
-  signalEventLabel,
-  signalIntervalLabel
+  signalCandleLabel,
+  signalEventLabel
 } from "../lib/format";
 import type { MonitorItem, MonitorSignalItem } from "../types";
 
@@ -50,7 +50,7 @@ export function SignalToasts({
             <div className="toast-head">
               <strong>
                 {signal.symbol} ·{" "}
-                {signalIntervalLabel(signal)}{" "}
+                {signalCandleLabel(signal)}{" "}
                 {signalEventLabel(signal)}
               </strong>
 
@@ -83,7 +83,7 @@ export function SignalToasts({
             </div>
 
             <div className="toast-time">
-              {formatTime(signal.created_at)}
+              触发 {formatTime(signal.created_at)}
               {isRealtimeSignal(signal.payload)
                 ? "（盘中）"
                 : ""}
