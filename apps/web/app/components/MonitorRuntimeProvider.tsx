@@ -146,14 +146,16 @@ export function MonitorRuntimeProvider({
         playSignalSound(soundKind);
       }
 
+      const notifiedIds = new Set<number>();
+
       if (
         notifySettingsRef.current.enabled &&
         isDesktopNotifySupported()
       ) {
-        let shown = 0;
+        let attempts = 0;
 
         for (const signal of fresh) {
-          if (shown >= 3) {
+          if (attempts >= 3) {
             break;
           }
 
@@ -165,14 +167,34 @@ export function MonitorRuntimeProvider({
             continue;
           }
 
-          showSignalNotification(signal, monitor);
-          shown += 1;
+          attempts += 1;
+
+          let delivered = false;
+
+          try {
+            delivered = await showSignalNotification(
+              signal,
+              monitor
+            );
+          } catch {
+            delivered = false;
+          }
+
+          if (delivered) {
+            notifiedIds.add(signal.id);
+          }
         }
       }
 
-      setToasts((current) =>
-        [...current, ...fresh].slice(-4)
+      const toastSignals = fresh.filter(
+        (signal) => !notifiedIds.has(signal.id)
       );
+
+      if (toastSignals.length > 0) {
+        setToasts((current) =>
+          [...current, ...toastSignals].slice(-4)
+        );
+      }
     } catch {
       // Keep the previous state; the next poll retries.
     } finally {

@@ -1,7 +1,7 @@
 import {
   formatPrice,
-  signalEventLabel,
-  signalIntervalLabel
+  signalCandleLabel,
+  signalEventLabel
 } from "./format";
 import type { MonitorItem, MonitorSignalItem } from "../types";
 
@@ -141,7 +141,7 @@ function buildPayload(
   signal: MonitorSignalItem,
   monitor?: MonitorItem
 ): { title: string; body: string; tag: string } {
-  const title = `${signal.symbol} · ${signalIntervalLabel(
+  const title = `${signal.symbol} · ${signalCandleLabel(
     signal
   )} ${signalEventLabel(signal)}`;
   const body = `价格 ${formatPrice(signal.price)} · ${
@@ -155,13 +155,13 @@ function showWebNotification(payload: {
   title: string;
   body: string;
   tag: string;
-}): void {
+}): boolean {
   if (!("Notification" in window)) {
-    return;
+    return false;
   }
 
   if (window.Notification.permission !== "granted") {
-    return;
+    return false;
   }
 
   try {
@@ -178,29 +178,41 @@ function showWebNotification(payload: {
       window.focus();
       notification.close();
     };
+
+    return true;
   } catch {
     // 部分浏览器在无权限时会抛错，忽略即可
+    return false;
   }
 }
 
-export function showSignalNotification(
+/**
+ * 弹一条系统通知，返回是否真正发出去。
+ *
+ * 调用方用返回值决定还要不要显示站内 toast：系统通知成功时不再重复提示。
+ */
+export async function showSignalNotification(
   signal: MonitorSignalItem,
   monitor?: MonitorItem
-): void {
+): Promise<boolean> {
   if (typeof window === "undefined") {
-    return;
+    return false;
   }
 
   const payload = buildPayload(signal, monitor);
 
   if (window.desktopBridge) {
-    void window.desktopBridge
-      .showNotification(payload)
-      .catch(() => undefined);
-    return;
+    try {
+      const result =
+        await window.desktopBridge.showNotification(payload);
+
+      return result.ok === true;
+    } catch {
+      return false;
+    }
   }
 
-  showWebNotification(payload);
+  return showWebNotification(payload);
 }
 
 export function showTestNotification(): void {
