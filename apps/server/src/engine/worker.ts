@@ -654,11 +654,9 @@ async function runMonitor(
     stateUpdates.push({
       condition,
       result,
-      lastProcessedCloseTime: warmup
-        ? (klines[klines.length - 2]?.closeTime ??
-          condition.last_processed_close_time)
-        : (klines[klines.length - 1]?.closeTime ??
-          condition.last_processed_close_time)
+      lastProcessedCloseTime:
+        klines[klines.length - 1]?.closeTime ??
+        condition.last_processed_close_time
     });
   }
 
@@ -882,7 +880,7 @@ async function runMonitor(
         lastPrice: latestBase.close,
         lastPriceTime: latestBase.closeTime,
         lastProcessedCloseTime:
-          baseKlines[baseKlines.length - 2]?.closeTime ??
+          baseKlines[baseKlines.length - 1]?.closeTime ??
           latestBase.closeTime,
         source,
         sourceNote: note,

@@ -320,6 +320,19 @@ function resolveCandleCloseTime(
 }
 
 /**
+ * 把收盘时刻吸附到该级别固定的 K 线边界。
+ *
+ * 交易所的 K 线都是对齐的；只有取不到触发条件快照、退回入场周期收盘时才会出现偏移，
+ * 吸附一次可以保证任何情况下都显示固定区间而不是滑动窗口。
+ */
+function alignCloseTime(
+  closeTime: number,
+  duration: number
+): number {
+  return Math.floor((closeTime + 1) / duration) * duration - 1;
+}
+
+/**
  * K 线区间的可读文本，例如 `12:00-13:00`。
  *
  * 收盘时刻换算成左闭右开的区间终点，这样 12:00-13:00 的 K 线显示 13:00 而不是 12:59。
@@ -327,9 +340,9 @@ function resolveCandleCloseTime(
 export function signalCandleRange(
   signal: CandleSignalShape
 ): string | null {
-  const closeTime = resolveCandleCloseTime(signal);
+  const resolvedClose = resolveCandleCloseTime(signal);
 
-  if (closeTime === null) {
+  if (resolvedClose === null) {
     return null;
   }
 
@@ -339,6 +352,11 @@ export function signalCandleRange(
   if (!duration) {
     return null;
   }
+
+  const closeTime =
+    label === "1M"
+      ? resolvedClose
+      : alignCloseTime(resolvedClose, duration);
 
   const end = closeTime + 1;
   const start = end - duration;
