@@ -2109,6 +2109,36 @@ td {
   margin-top: 10px;
 }
 
+.condition-levels {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.condition-level-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.condition-level-row input {
+  width: 140px;
+}
+
+.condition-level-row select {
+  min-width: 118px;
+}
+
+.condition-levels > .button {
+  margin-top: 10px;
+}
+
+.condition-levels .field-help {
+  margin-top: 8px;
+}
+
 .condition-multiselect-options {
   display: flex;
   flex-wrap: wrap;

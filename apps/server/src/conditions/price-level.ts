@@ -13,29 +13,86 @@ import type {
 
 type LevelDirection = "up" | "down" | "both";
 
-interface LevelParams {
+interface PriceLevelEntry {
   level: number;
   direction: LevelDirection;
 }
 
+interface LevelParams {
+  levels: PriceLevelEntry[];
+}
+
+const MAX_LEVELS = 20;
+
+const DEFAULT_LEVELS: PriceLevelEntry[] = [
+  { level: 100, direction: "both" }
+];
+
+function readDirection(value: unknown): LevelDirection {
+  return value === "up" || value === "down" ? value : "both";
+}
+
+function readEntry(value: unknown): PriceLevelEntry | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const input = value as Record<string, unknown>;
+  const level = Number(input.level ?? 0);
+
+  if (!Number.isFinite(level) || level <= 0) {
+    return null;
+  }
+
+  return { level, direction: readDirection(input.direction) };
+}
+
+/**
+ * 兼容旧参数 `{ level, direction }`：没有 levels 数组时按单价位处理。
+ */
 function readParams(raw: unknown): LevelParams {
   const input =
     typeof raw === "object" && raw !== null
       ? (raw as Record<string, unknown>)
       : {};
-  const level = Number(input.level ?? 0);
-  const direction =
-    input.direction === "up" ||
-    input.direction === "down" ||
-    input.direction === "both"
-      ? input.direction
-      : "both";
+  const candidates = Array.isArray(input.levels)
+    ? input.levels
+    : [input];
+  const levels: PriceLevelEntry[] = [];
+  const seen = new Set<string>();
 
-  if (!Number.isFinite(level) || level <= 0) {
+  for (const candidate of candidates) {
+    const entry = readEntry(candidate);
+
+    if (!entry) {
+      continue;
+    }
+
+    const key = `${entry.level}|${entry.direction}`;
+
+    if (seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    levels.push(entry);
+
+    if (levels.length >= MAX_LEVELS) {
+      break;
+    }
+  }
+
+  if (levels.length === 0) {
     throw new Error("压力/支撑价位必须大于 0");
   }
 
-  return { level, direction };
+  return { levels };
+}
+
+function formatLevel(level: number): string {
+  return level.toLocaleString("en-US", {
+    maximumFractionDigits: 8
+  });
 }
 
 function directionLabel(direction: LevelDirection): string {
@@ -50,36 +107,59 @@ function directionLabel(direction: LevelDirection): string {
   return "上下触及";
 }
 
+function shortDirection(direction: LevelDirection): string {
+  if (direction === "up") {
+    return "向上";
+  }
+
+  if (direction === "down") {
+    return "向下";
+  }
+
+  return "上下";
+}
+
+interface HitResult {
+  entry: PriceLevelEntry;
+  eventDirection: SignalDirection;
+}
+
 function display(
-  point: {
-    eventDirection: SignalDirection | null;
-    high: number;
-    low: number;
-    close: number;
-  },
-  params: LevelParams
+  params: LevelParams,
+  hit: HitResult | null
 ): ConditionDisplayItem[] {
+  const statusText = hit
+    ? `${formatLevel(hit.entry.level)} ${
+        hit.eventDirection === "BULL" ? "向上" : "向下"
+      }触及`
+    : "等待触及";
+
   return [
     {
       label: "价位",
-      value: params.level.toLocaleString("en-US", {
-        maximumFractionDigits: 8
-      })
+      value: params.levels
+        .map((entry) => formatLevel(entry.level))
+        .join(" / ")
     },
     {
       label: "方向",
-      value: directionLabel(params.direction)
+      value: params.levels
+        .map(
+          (entry) =>
+            `${shortDirection(entry.direction)} ${formatLevel(
+              entry.level
+            )}`
+        )
+        .join(" / ")
     },
     {
       label: "状态",
-      value: point.eventDirection
-        ? `${point.eventDirection === "BULL" ? "向上" : "向下"}触及`
-        : "等待触及",
-      tone: point.eventDirection === "BULL"
-        ? "bull"
-        : point.eventDirection === "BEAR"
-          ? "bear"
-          : "neutral"
+      value: statusText,
+      tone: hit
+        ? hit.eventDirection === "BULL"
+          ? "bull"
+          : "bear"
+        : "neutral"
     }
   ];
 }
@@ -97,65 +177,69 @@ function buildPoint(
 
   const previous = klines[index - 1];
   const previousClose = previous?.close ?? kline.open;
-
-  const upHit =
-    (params.direction === "up" ||
-      params.direction === "both") &&
-    previousClose < params.level &&
-    kline.high >= params.level;
-
-  const downHit =
-    (params.direction === "down" ||
-      params.direction === "both") &&
-    previousClose > params.level &&
-    kline.low <= params.level;
-
-  let eventDirection: SignalDirection | null = null;
-
-  if (upHit) {
-    eventDirection = "BULL";
-  } else if (downHit) {
-    eventDirection = "BEAR";
-  }
-
   const close = kline.close;
-  let activeDirection: SignalDirection | null = null;
 
-  if (params.direction === "up" && close >= params.level) {
-    activeDirection = "BULL";
-  } else if (
-    params.direction === "down" &&
-    close <= params.level
-  ) {
-    activeDirection = "BEAR";
-  } else if (params.direction === "both") {
-    activeDirection =
-      close >= params.level ? "BULL" : "BEAR";
+  let hit: HitResult | null = null;
+  let activeDirection: SignalDirection | null = null;
+  let activeLevel: number | null = null;
+
+  for (const entry of params.levels) {
+    if (!hit) {
+      const upHit =
+        (entry.direction === "up" ||
+          entry.direction === "both") &&
+        previousClose < entry.level &&
+        kline.high >= entry.level;
+      const downHit =
+        (entry.direction === "down" ||
+          entry.direction === "both") &&
+        previousClose > entry.level &&
+        kline.low <= entry.level;
+
+      if (upHit) {
+        hit = { entry, eventDirection: "BULL" };
+      } else if (downHit) {
+        hit = { entry, eventDirection: "BEAR" };
+      }
+    }
+
+    if (activeDirection === null) {
+      if (entry.direction === "up" && close >= entry.level) {
+        activeDirection = "BULL";
+        activeLevel = entry.level;
+      } else if (
+        entry.direction === "down" &&
+        close <= entry.level
+      ) {
+        activeDirection = "BEAR";
+        activeLevel = entry.level;
+      } else if (entry.direction === "both") {
+        activeDirection =
+          close >= entry.level ? "BULL" : "BEAR";
+        activeLevel = entry.level;
+      }
+    }
   }
+
+  const primary = params.levels[0];
 
   return {
     time: kline.closeTime,
-    eventType: eventDirection ? "PRICE_LEVEL" : null,
-    direction: eventDirection ?? activeDirection,
+    eventType: hit ? "PRICE_LEVEL" : null,
+    direction: hit ? hit.eventDirection : activeDirection,
     active: activeDirection !== null,
-    threshold: params.level,
+    threshold: hit ? hit.entry.level : activeLevel,
     payload: {
-      level: params.level,
-      direction: params.direction,
+      levels: params.levels,
+      level: hit?.entry.level ?? activeLevel ?? primary.level,
+      direction: hit?.entry.direction ?? primary.direction,
+      hitLevel: hit?.entry.level ?? null,
       previousClose,
       high: kline.high,
       low: kline.low,
       close
     },
-    display: display(
-      {
-        eventDirection,
-        high: kline.high,
-        low: kline.low,
-        close
-      },
-      params
-    )
+    display: display(params, hit)
   };
 }
 
@@ -214,43 +298,35 @@ export const priceLevelDefinition: ConditionDefinition = {
   kind: "PRICE_LEVEL",
   label: "压力 / 支撑价",
   description:
-    "价格从下方触及指定价位，或从上方下跌触及指定价位时触发。",
+    "价格向上或向下触及指定价位时触发；一条条件可配置多个价位，每个价位单独设置触及方向。",
   roles: ["trigger", "filter"],
   defaultRole: "trigger",
-  summaryTemplate: "{directionLabel} {level}",
+  summaryTemplate: "价位 {levels}",
   fields: [
     {
-      key: "level",
-      label: "价位",
-      type: "number",
-      min: 0.00000001,
-      step: "any",
-      defaultValue: 100
-    },
-    {
-      key: "direction",
-      label: "触及方向",
-      type: "select",
-      defaultValue: "both",
-      options: [
-        { value: "up", label: "向上触及" },
-        { value: "down", label: "向下触及" },
-        { value: "both", label: "上下均可" }
-      ]
+      key: "levels",
+      label: "价位列表",
+      type: "levels",
+      defaultValue: DEFAULT_LEVELS.map((entry) => ({ ...entry })),
+      help: "可添加多个价位（最多 20 个），每个价位单独设置触及方向；同一根 K 线只记录第一个命中的价位。"
     }
   ],
   normalizeParams(raw) {
     return { ...readParams(raw) };
   },
   summarize(params) {
-    const direction =
-      params.direction === "up"
-        ? "向上触及"
-        : params.direction === "down"
-          ? "向下触及"
-          : "上下触及";
-
-    return `${direction} ${params.level}`;
+    try {
+      return readParams(params).levels
+        .map(
+          (entry) =>
+            `${shortDirection(entry.direction)} ${formatLevel(
+              entry.level
+            )}`
+        )
+        .join(" / ");
+    } catch {
+      return "未配置价位";
+    }
   },
   run: runLevel
 };

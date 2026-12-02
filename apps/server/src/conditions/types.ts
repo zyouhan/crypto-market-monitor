@@ -10,12 +10,22 @@ import type { Kline } from "../indicators/types";
 export interface ConditionField {
   key: string;
   label: string;
-  type: "number" | "boolean" | "select" | "multiselect";
+  type:
+    | "number"
+    | "boolean"
+    | "select"
+    | "multiselect"
+    | "levels";
   min?: number;
   max?: number;
   step?: number | "any";
   options?: Array<{ value: string; label: string }>;
-  defaultValue: number | boolean | string | string[];
+  defaultValue:
+    | number
+    | boolean
+    | string
+    | string[]
+    | Array<{ level: number; direction: "up" | "down" | "both" }>;
   help?: string;
 }
 

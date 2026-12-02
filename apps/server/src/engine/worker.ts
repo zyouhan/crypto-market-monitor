@@ -307,7 +307,7 @@ function toSignalRecord(
     direction: draft.direction,
     price: draft.price,
     event_time: draft.eventTime,
-    candle_time: draft.eventTime,
+    candle_time: draft.triggerCandleTime,
     primary_condition: draft.primaryCondition,
     conditions: JSON.stringify(draft.conditions),
     source: null,

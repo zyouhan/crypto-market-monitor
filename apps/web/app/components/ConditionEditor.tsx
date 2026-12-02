@@ -5,7 +5,8 @@ import type {
   ConditionField,
   ConditionKind,
   ConditionLogic,
-  ConditionRole
+  ConditionRole,
+  PriceLevelEntry
 } from "../types";
 
 export interface ConditionDraft {
@@ -30,12 +31,66 @@ function defaultsFor(
   const params: Record<string, unknown> = {};
 
   for (const field of definition.fields) {
-    params[field.key] = Array.isArray(field.defaultValue)
-      ? [...field.defaultValue]
-      : field.defaultValue;
+    if (Array.isArray(field.defaultValue)) {
+      params[field.key] = field.defaultValue.map((item) =>
+        typeof item === "object" ? { ...item } : item
+      );
+    } else {
+      params[field.key] = field.defaultValue;
+    }
   }
 
   return params;
+}
+
+function levelEntries(
+  params: Record<string, unknown>
+): PriceLevelEntry[] {
+  const raw = params.levels;
+
+  if (Array.isArray(raw)) {
+    const entries = raw
+      .map((item) => {
+        if (typeof item !== "object" || item === null) {
+          return null;
+        }
+
+        const entry = item as Record<string, unknown>;
+        const level = Number(entry.level ?? 0);
+
+        if (!Number.isFinite(level) || level <= 0) {
+          return null;
+        }
+
+        const direction =
+          entry.direction === "up" ||
+          entry.direction === "down"
+            ? entry.direction
+            : "both";
+
+        return { level, direction } as PriceLevelEntry;
+      })
+      .filter((item): item is PriceLevelEntry => item !== null);
+
+    if (entries.length > 0) {
+      return entries;
+    }
+  }
+
+  // 兼容旧参数 { level, direction }
+  const legacyLevel = Number(params.level);
+
+  if (Number.isFinite(legacyLevel) && legacyLevel > 0) {
+    const legacyDirection =
+      params.direction === "up" ||
+      params.direction === "down"
+        ? params.direction
+        : "both";
+
+    return [{ level: legacyLevel, direction: legacyDirection }];
+  }
+
+  return [{ level: 100, direction: "both" }];
 }
 
 function fieldValue(
@@ -62,7 +117,9 @@ function fieldValue(
     }
 
     return Array.isArray(field.defaultValue)
-      ? [...field.defaultValue]
+      ? field.defaultValue.filter(
+          (item): item is string => typeof item === "string"
+        )
       : [];
   }
 
@@ -87,7 +144,8 @@ export function ConditionEditor({
   const parameterFields = definition.fields.filter(
     (field) =>
       field.type !== "boolean" &&
-      field.type !== "multiselect"
+      field.type !== "multiselect" &&
+      field.type !== "levels"
   );
   const booleanFields = definition.fields.filter(
     (field) => field.type === "boolean"
@@ -95,10 +153,18 @@ export function ConditionEditor({
   const multiFields = definition.fields.filter(
     (field) => field.type === "multiselect"
   );
+  const levelFields = definition.fields.filter(
+    (field) => field.type === "levels"
+  );
 
   function updateParams(
     key: string,
-    next: string | number | boolean | string[]
+    next:
+      | string
+      | number
+      | boolean
+      | string[]
+      | PriceLevelEntry[]
   ): void {
     onChange({
       ...value,
@@ -203,6 +269,106 @@ export function ConditionEditor({
           </div>
         ))}
       </div>
+
+      {levelFields.map((field) => {
+        const entries = levelEntries(value.params);
+
+        function updateEntries(next: PriceLevelEntry[]): void {
+          updateParams(field.key, next);
+        }
+
+        return (
+          <div className="condition-levels" key={field.key}>
+            <div className="direction-row-label">
+              {field.label}
+            </div>
+
+            {entries.map((entry, index) => (
+              <div
+                className="condition-level-row"
+                key={`${field.key}-${index}`}
+              >
+                <input
+                  type="number"
+                  min={field.min}
+                  step="any"
+                  value={entry.level}
+                  onChange={(event) => {
+                    const next = entries.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? {
+                            ...item,
+                            level: Number(event.target.value)
+                          }
+                        : item
+                    );
+
+                    updateEntries(next);
+                  }}
+                />
+
+                <select
+                  value={entry.direction}
+                  onChange={(event) => {
+                    const next = entries.map((item, itemIndex) =>
+                      itemIndex === index
+                        ? {
+                            ...item,
+                            direction: event.target
+                              .value as PriceLevelEntry["direction"]
+                          }
+                        : item
+                    );
+
+                    updateEntries(next);
+                  }}
+                >
+                  <option value="up">向上触及</option>
+                  <option value="down">向下触及</option>
+                  <option value="both">上下均可</option>
+                </select>
+
+                <button
+                  type="button"
+                  className="button small danger"
+                  disabled={entries.length <= 1}
+                  onClick={() =>
+                    updateEntries(
+                      entries.filter(
+                        (_, itemIndex) => itemIndex !== index
+                      )
+                    )
+                  }
+                >
+                  删除
+                </button>
+              </div>
+            ))}
+
+            <button
+              type="button"
+              className="button small"
+              disabled={entries.length >= 20}
+              onClick={() =>
+                updateEntries([
+                  ...entries,
+                  {
+                    level:
+                      entries[entries.length - 1]?.level ?? 100,
+                    direction: "both"
+                  }
+                ])
+              }
+            >
+              添加价位
+            </button>
+
+            {field.help && (
+              <div className="field-help">{field.help}</div>
+            )}
+          </div>
+        );
+      })}
 
       {multiFields.map((field) => {
         const selected = fieldValue(value.params, field);

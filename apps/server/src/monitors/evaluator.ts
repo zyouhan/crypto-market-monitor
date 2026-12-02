@@ -6,6 +6,7 @@ import type {
   SignalDirection
 } from "../db/types";
 import type { Kline } from "../indicators/types";
+import { getIntervalDuration } from "../engine/time";
 
 import type {
   ConditionDefinition,
@@ -30,6 +31,13 @@ export interface MonitorSignalDraft {
   price: number;
   interval: string;
   eventTime: number;
+  /**
+   * 触发条件中周期最长的那条所对应的 K 线收盘时刻。
+   *
+   * 组合监控里入场周期可能小于触发周期（如 1m 入场 + 5m 形态），
+   * 用这个值作为 candle_time，可以让同一根大级别 K 线只落一条信号。
+   */
+  triggerCandleTime: number;
   primaryCondition: string;
   conditions: Array<{
     kind: string;
@@ -92,8 +100,36 @@ function conditionSnapshot(
   };
 }
 
-function evaluateZoneSignals(
-  input: {
+interface TriggerPointEntry {
+  interval: string;
+  point: ConditionPoint;
+}
+
+/**
+ * 取触发条件中周期最长者的 K 线收盘时刻，作为信号的“归属 K 线”。
+ */
+function triggerCandleTimeOf(
+  entries: TriggerPointEntry[]
+): number {
+  let selected = entries[0];
+
+  if (!selected) {
+    return 0;
+  }
+
+  for (const entry of entries) {
+    if (
+      getIntervalDuration(entry.interval) >
+      getIntervalDuration(selected.interval)
+    ) {
+      selected = entry;
+    }
+  }
+
+  return selected.point.time;
+}
+
+function evaluateZoneSignals(input: {
     monitor: MonitorRecord;
     runtimes: ConditionRuntime[];
   },
@@ -134,6 +170,7 @@ function evaluateZoneSignals(
         price: close,
         interval: runtime.interval,
         eventTime: point.time,
+        triggerCandleTime: point.time,
         primaryCondition: runtime.kind,
         conditions,
         threshold: point.threshold,
@@ -265,6 +302,12 @@ function evaluateLogicalSignals(input: {
       price: kline.close,
       interval: input.monitor.interval,
       eventTime: kline.closeTime,
+      triggerCandleTime: triggerCandleTimeOf(
+        positiveTriggers.map((runtime) => ({
+          interval: runtime.interval,
+          point: points.get(runtime) as ConditionPoint
+        }))
+      ),
       primaryCondition: primary.kind,
       conditions,
       threshold: primaryPoint.threshold,
@@ -417,6 +460,12 @@ export function evaluateMonitorSignals(input: {
       price: kline.close,
       interval: input.monitor.interval,
       eventTime: kline.closeTime,
+      triggerCandleTime: triggerCandleTimeOf(
+        triggerPoints.map((entry) => ({
+          interval: entry.runtime.interval,
+          point: entry.point
+        }))
+      ),
       primaryCondition: primary.runtime.kind,
       conditions,
       threshold: primary.point.threshold,
