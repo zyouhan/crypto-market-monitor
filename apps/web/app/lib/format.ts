@@ -426,6 +426,8 @@ function reasonLabel(reason: string | null): string {
       return "策略通知关闭";
     case "serverchan_sendkey_missing":
       return "未配置 SendKey";
+    case "wechat_cooldown":
+      return "微信冷却中（1 小时内已推送）";
     case "notification_failed":
       return "发送失败";
     default:

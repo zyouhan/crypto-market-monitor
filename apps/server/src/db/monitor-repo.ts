@@ -303,6 +303,19 @@ export function updateMonitorProgress(input: {
   );
 }
 
+export function updateMonitorWechatPushAt(input: {
+  id: number;
+  at: number;
+}): void {
+  db.prepare(`
+    UPDATE monitors
+    SET
+      last_wechat_push_at = ?,
+      updated_at = ?
+    WHERE id = ?
+  `).run(input.at, input.at, input.id);
+}
+
 export function updateMonitorSnapshot(input: {
   id: number;
   lastPrice: number | null;

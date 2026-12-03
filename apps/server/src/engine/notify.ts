@@ -5,10 +5,47 @@ import type {
   MonitorSignalRecord,
   SignalDirection
 } from "../db/types";
-import { updateSignalPush } from "../db/monitor-repo";
+import {
+  getMonitorById,
+  updateMonitorWechatPushAt,
+  updateSignalPush
+} from "../db/monitor-repo";
 import { isSignalFresh, formatTime } from "./time";
 
 const SENDKEY = process.env.SERVERCHAN_SENDKEY || "";
+
+const MAX_TITLE_CHARS = 32;
+const MAX_DESP_BYTES = 30_000;
+
+function readEnvMs(
+  raw: string | undefined,
+  fallback: number
+): number {
+  const parsed = Number(raw);
+
+  return Number.isFinite(parsed) && parsed >= 0
+    ? parsed
+    : fallback;
+}
+
+/**
+ * 多条信号合并成一条微信的窗口；用户允许最多 5 分钟延迟。
+ */
+const WECHAT_MERGE_WINDOW_MS = Math.min(
+  Math.max(
+    readEnvMs(process.env.WECHAT_MERGE_WINDOW_MS, 60_000),
+    5_000
+  ),
+  300_000
+);
+
+/**
+ * 同一个监控项的微信推送冷却期，默认 1 小时；0 表示关闭。
+ */
+const WECHAT_COOLDOWN_MS = readEnvMs(
+  process.env.WECHAT_COOLDOWN_MS,
+  3_600_000
+);
 
 interface ServerChanResponse {
   code?: number;
@@ -281,6 +318,164 @@ export function buildMonitorMessage(
   return { title, description };
 }
 
+export interface PendingWechatEntry {
+  signal: MonitorSignalRecord;
+  monitor: MonitorRecord;
+  queuedAt: number;
+}
+
+const pendingWechat: PendingWechatEntry[] = [];
+const pendingMonitorIds = new Set<number>();
+let wechatFlushTimer: NodeJS.Timeout | null = null;
+
+export function isWechatCooldownActive(
+  lastPushAt: number | null | undefined,
+  now: number
+): boolean {
+  return (
+    WECHAT_COOLDOWN_MS > 0 &&
+    typeof lastPushAt === "number" &&
+    Number.isFinite(lastPushAt) &&
+    now - lastPushAt < WECHAT_COOLDOWN_MS
+  );
+}
+
+function truncateByChars(text: string, max: number): string {
+  const chars = Array.from(text);
+
+  if (chars.length <= max) {
+    return text;
+  }
+
+  return `${chars.slice(0, Math.max(0, max - 1)).join("")}…`;
+}
+
+/**
+ * 多条信号合并成一条微信；单条时完全沿用原格式。
+ */
+export function buildMergedWechatMessage(
+  entries: PendingWechatEntry[]
+): { title: string; description: string } {
+  if (entries.length === 1) {
+    return buildMonitorMessage(
+      entries[0].signal,
+      entries[0].monitor
+    );
+  }
+
+  const count = entries.length;
+  const symbols = Array.from(
+    new Set(entries.map((entry) => entry.signal.symbol))
+  );
+  const symbolText =
+    symbols.slice(0, 2).join("/") +
+    (symbols.length > 2 ? "等" : "");
+  const title = truncateByChars(
+    `[监控] ${count}条信号 ${symbolText}`,
+    MAX_TITLE_CHARS
+  );
+  const timeText = formatTime(Date.now());
+  const blocks = entries.map((entry, index) => {
+    const message = buildMonitorMessage(
+      entry.signal,
+      entry.monitor
+    );
+
+    return `## ${index + 1}. ${message.title}\n\n${
+      message.description
+    }`;
+  });
+
+  let included = blocks.length;
+  let description = `**${count} 条新信号** · ${timeText}\n\n${blocks.join(
+    "\n\n---\n\n"
+  )}`;
+
+  while (
+    Buffer.byteLength(description, "utf8") > MAX_DESP_BYTES &&
+    included > 1
+  ) {
+    included -= 1;
+
+    const remaining = count - included;
+    description = `**${count} 条新信号** · ${timeText}\n\n${blocks
+      .slice(0, included)
+      .join("\n\n---\n\n")}\n\n_…还有 ${remaining} 条未展示_`;
+  }
+
+  return { title, description };
+}
+
+function enqueueWechatNotification(
+  signal: MonitorSignalRecord,
+  monitor: MonitorRecord
+): void {
+  pendingWechat.push({ signal, monitor, queuedAt: Date.now() });
+  pendingMonitorIds.add(monitor.id);
+
+  if (!wechatFlushTimer) {
+    wechatFlushTimer = setTimeout(() => {
+      void flushWechatNotifications();
+    }, WECHAT_MERGE_WINDOW_MS);
+  }
+}
+
+async function flushWechatNotifications(): Promise<void> {
+  wechatFlushTimer = null;
+
+  const batch = pendingWechat.splice(0, pendingWechat.length);
+  pendingMonitorIds.clear();
+
+  if (batch.length === 0) {
+    return;
+  }
+
+  const message = buildMergedWechatMessage(batch);
+
+  try {
+    await sendWechatNotification(
+      message.title,
+      message.description
+    );
+
+    const sentAt = Date.now();
+
+    for (const entry of batch) {
+      updateSignalPush({
+        id: entry.signal.id,
+        pushState: "SENT",
+        pushError: null,
+        reason: null
+      });
+      updateMonitorWechatPushAt({
+        id: entry.monitor.id,
+        at: sentAt
+      });
+    }
+
+    console.log(
+      `[Worker] 通知已发送: ${message.title}（${batch.length} 条）`
+    );
+  } catch (error) {
+    const text =
+      error instanceof Error ? error.message : String(error);
+
+    for (const entry of batch) {
+      updateSignalPush({
+        id: entry.signal.id,
+        pushState: "FAILED",
+        pushError: text.slice(0, 300),
+        reason: "notification_failed"
+      });
+    }
+
+    console.error(
+      `[Worker] 通知失败（合并 ${batch.length} 条）:`,
+      text
+    );
+  }
+}
+
 /**
  * 微信通知闸门：新鲜度 → 全局开关 → 监控项开关 → SendKey。
  */
@@ -352,46 +547,33 @@ export async function dispatchMonitorNotification(
     return false;
   }
 
-  const message = buildMonitorMessage(signal, monitor);
+  const now = Date.now();
+  const freshMonitor = getMonitorById(monitor.id);
 
-  try {
-    await sendWechatNotification(
-      message.title,
-      message.description
-    );
-
+  if (
+    pendingMonitorIds.has(monitor.id) ||
+    isWechatCooldownActive(
+      freshMonitor?.last_wechat_push_at,
+      now
+    )
+  ) {
     updateSignalPush({
       id: signal.id,
-      pushState: "SENT",
+      pushState: "SKIPPED",
       pushError: null,
-      reason: null
+      reason: "wechat_cooldown"
     });
-
-    console.log(
-      `[Worker] 通知已发送: ${message.title}（${formatTime(
-        signal.event_time
-      )}）`
-    );
-
-    return true;
-  } catch (error) {
-    const text =
-      error instanceof Error ? error.message : String(error);
-
-    updateSignalPush({
-      id: signal.id,
-      pushState: "FAILED",
-      pushError: text.slice(0, 300),
-      reason: "notification_failed"
-    });
-
-    console.error(
-      `[Worker] 通知失败: ${signal.symbol} ${monitor.name}`,
-      text
-    );
 
     return false;
   }
+
+  enqueueWechatNotification(signal, monitor);
+
+  console.log(
+    `[Worker] 通知已入队: ${signal.symbol} ${monitor.name}（等待合并）`
+  );
+
+  return true;
 }
 
 export async function sendWechatNotification(

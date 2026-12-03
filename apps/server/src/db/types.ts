@@ -42,6 +42,7 @@ export interface MonitorRecord {
   wechat_enabled: number;
   sound_enabled: number;
   desktop_notify_enabled: number;
+  last_wechat_push_at: number | null;
   last_price: number | null;
   last_price_time: number | null;
   last_processed_close_time: number;

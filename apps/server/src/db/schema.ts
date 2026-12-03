@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 /**
  * v5 表结构。
@@ -330,6 +330,12 @@ export function applySchema(database: Database.Database): void {
   if (!hasColumn(database, "monitors", "desktop_notify_enabled")) {
     database.exec(
       "ALTER TABLE monitors ADD COLUMN desktop_notify_enabled INTEGER NOT NULL DEFAULT 1"
+    );
+  }
+
+  if (!hasColumn(database, "monitors", "last_wechat_push_at")) {
+    database.exec(
+      "ALTER TABLE monitors ADD COLUMN last_wechat_push_at INTEGER"
     );
   }
 
