@@ -279,6 +279,8 @@ function pushLabel(signal: MonitorSignalItem): string {
       return "未配置 SendKey";
     case "stale_signal_suppressed":
       return "过期抑制";
+    case "wechat_cooldown":
+      return "微信冷却中";
     default:
       return signal.reason ?? "未发送";
   }
