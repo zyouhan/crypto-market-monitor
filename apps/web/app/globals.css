@@ -1031,6 +1031,39 @@ td {
   white-space: nowrap;
 }
 
+.combo-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid rgb(109 158 255 / 35%);
+  border-radius: 7px;
+  background: rgb(109 158 255 / 12%);
+  color: var(--blue);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.condition-combo-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 10px;
+  padding: 9px 12px;
+  border: 1px dashed rgb(255 196 92 / 35%);
+  border-radius: 8px;
+  background: rgb(255 196 92 / 6%);
+  font-size: 12px;
+}
+
+.condition-combo-mode {
+  color: #ffc45c;
+}
+
+.condition-combo-note {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

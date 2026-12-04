@@ -557,7 +557,7 @@ export const kdjExtremeDefinition: ConditionDefinition = {
         }
       ],
       help:
-        "首次进入极值触发；仍在超买区时创新高或 J 继续上升，或仍在超卖区时创新低或 J 继续下降，会再次触发"
+        "首次进入极值触发；仍在超买区时创新高或 J 继续上升，或仍在超卖区时创新低或 J 继续下降，会再次触发；处于超买区但 J 回落或未创新高时不会重复触发"
     },
     {
       key: "longEnabled",

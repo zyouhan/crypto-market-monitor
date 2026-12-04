@@ -16,9 +16,22 @@ import {
 import type {
   ConditionCatalogItem,
   ConditionKind,
+  ConditionLogic,
   MonitorItem,
   SaveMonitorPayload
 } from "../types";
+
+function logicLabel(logic: ConditionLogic): string {
+  if (logic === "AND") {
+    return "与";
+  }
+
+  if (logic === "OR") {
+    return "或";
+  }
+
+  return "非";
+}
 
 const INTERVALS = [
   "1m",
@@ -320,13 +333,24 @@ export function MonitorModal({
     }
   }
 
-  const triggerCount = conditions.filter(
+  const triggerDrafts = conditions.filter(
     (condition) => condition.role === "trigger"
-  ).length;
+  );
+  const triggerCount = triggerDrafts.length;
   const filterCount = conditions.filter(
     (condition) => condition.role === "filter"
   ).length;
   const validationOk = triggerCount > 0;
+  const triggerIntervals = Array.from(
+    new Set(triggerDrafts.map((condition) => condition.interval))
+  );
+  const triggerModes = Array.from(
+    new Set(
+      triggerDrafts
+        .slice(1)
+        .map((condition) => condition.logic)
+    )
+  ).map((logic) => logicLabel(logic));
 
   return (
     <div
@@ -670,6 +694,23 @@ export function MonitorModal({
               + 添加为过滤条件
             </button>
           </div>
+
+          {triggerCount >= 2 ? (
+            <div className="condition-combo-hint">
+              <span className="condition-combo-mode">
+                触发条件 {triggerCount} 个
+                {triggerIntervals.length > 0
+                  ? `（${triggerIntervals.join(" / ")}）`
+                  : ""}
+                {" · 组合方式："}
+                {triggerModes.join(" / ") || "与"}
+              </span>
+
+              <span className="condition-combo-note">
+                多个触发条件会合并成一条信号；单个条件满足不会单独提醒，且同一根 K 线的方向必须一致。
+              </span>
+            </div>
+          ) : null}
 
           {conditions.map((condition, index) => (
             <ConditionEditor

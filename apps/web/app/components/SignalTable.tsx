@@ -72,7 +72,7 @@ function conditionLabel(kind: string | null): string {
   return kind ?? "--";
 }
 
-function triggerDetail(signal: MonitorSignalItem): string {
+function baseTriggerDetail(signal: MonitorSignalItem): string {
   const trigger = signal.conditions.find(
     (condition) =>
       condition.role === "trigger" &&
@@ -245,6 +245,52 @@ function triggerDetail(signal: MonitorSignalItem): string {
   }
 
   return trigger?.summary ?? eventTypeLabel(signal.event_type);
+}
+
+function triggerCount(signal: MonitorSignalItem): number {
+  return signal.conditions.filter(
+    (condition) => condition.role === "trigger"
+  ).length;
+}
+
+/**
+ * 组合信号里除主条件外，还共同参与触发的条件。
+ */
+function coTriggerSuffix(signal: MonitorSignalItem): string {
+  const primary = signal.conditions.find(
+    (condition) =>
+      condition.role === "trigger" &&
+      condition.kind === signal.primary_condition
+  );
+  const others = signal.conditions.filter(
+    (condition) =>
+      condition.role === "trigger" &&
+      typeof condition.time === "number" &&
+      condition.time > 0 &&
+      !(
+        condition.kind === primary?.kind &&
+        condition.interval === primary?.interval
+      )
+  );
+
+  if (others.length === 0) {
+    return "";
+  }
+
+  const labels = others
+    .slice(0, 3)
+    .map(
+      (condition) =>
+        `${conditionLabel(condition.kind)}（${condition.interval}）`
+    );
+
+  return ` ＋ ${labels.join("、")}${
+    others.length > 3 ? ` 等 ${others.length} 项` : ""
+  }`;
+}
+
+function triggerDetail(signal: MonitorSignalItem): string {
+  return `${baseTriggerDetail(signal)}${coTriggerSuffix(signal)}`;
 }
 
 const HIDDEN_SIGNAL_TYPES = new Set([
@@ -483,7 +529,12 @@ export function SignalTable({
                     {signalCandleLabel(signal)}
                   </td>
                   <td>{signal.monitor_name ?? "历史记录"}</td>
-                  <td>{conditionLabel(signal.primary_condition)}</td>
+                  <td>
+                    {conditionLabel(signal.primary_condition)}
+                    {triggerCount(signal) >= 2 ? (
+                      <span className="combo-tag">组合</span>
+                    ) : null}
+                  </td>
                   <td className="signal-trigger-detail">
                     <TruncatedText
                       value={triggerDetail(signal)}
