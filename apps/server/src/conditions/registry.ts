@@ -18,17 +18,17 @@ export const CONDITION_DEFINITIONS: Record<
   ConditionKind,
   ConditionDefinition
 > = {
-  EMA_CROSS: emaCrossDefinition,
-  CANDLE_PATTERN: candlePatternDefinition,
   SINGLE_CANDLE: singleCandleDefinition,
-  KDJ_EXTREME: kdjExtremeDefinition,
+  CANDLE_PATTERN: candlePatternDefinition,
   KDJ_JK_CROSS: kdjJkCrossDefinition,
+  KDJ_EXTREME: kdjExtremeDefinition,
   VOLUME_SPIKE: volumeSpikeDefinition,
   PRICE_LEVEL: priceLevelDefinition,
   MACD_DEA_TURN: macdDeaTurnDefinition,
   MACD_DEA_ZONE: macdDeaZoneDefinition,
   MACD_DIF_ZERO: macdDifZeroDefinition,
   ADX_TREND: adxTrendDefinition,
+  EMA_CROSS: emaCrossDefinition,
   EMA_FAST_TURN: emaFastTurnDefinition
 };
 
