@@ -52,4 +52,4 @@ for (const table of tables) {
 db.close();
 console.log(JSON.stringify({ ok, rows }));
 process.exit(ok ? 0 : 1);
-'
+' < /dev/null

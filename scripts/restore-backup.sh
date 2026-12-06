@@ -65,7 +65,7 @@ log "写入数据库并清理 WAL/SHM"
 docker compose run --rm -T --no-deps \
   -v "$TMP_DIR:/restore:ro" \
   --entrypoint sh server -c \
-  'cp /restore/crypto-market-monitor.db /app/data/crypto-market-monitor.db && rm -f /app/data/crypto-market-monitor.db-wal /app/data/crypto-market-monitor.db-shm'
+  'cp /restore/crypto-market-monitor.db /app/data/crypto-market-monitor.db && rm -f /app/data/crypto-market-monitor.db-wal /app/data/crypto-market-monitor.db-shm' < /dev/null
 
 if [ "$WITH_ENV" = "1" ]; then
   if [ -f "$SET_DIR/env" ]; then
@@ -82,7 +82,7 @@ if [ -n "$WITH_IMAGES" ]; then
     docker compose run --rm -T --no-deps \
       -v "$WITH_IMAGES:/images:ro" \
       --entrypoint sh server -c \
-      'mkdir -p /app/data/case-images && cp -a /images/. /app/data/case-images/'
+      'mkdir -p /app/data/case-images && cp -a /images/. /app/data/case-images/' < /dev/null
     log "已恢复图片: $WITH_IMAGES"
   else
     log "图片目录不存在: $WITH_IMAGES"

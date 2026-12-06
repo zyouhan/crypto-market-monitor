@@ -1,4 +1,4 @@
-# 从生产服务器拉取备份到本机：
+﻿# 从生产服务器拉取备份到本机：
 #   - 数据库备份集：scp 到 E:\code\backups\db\<stamp>\
 #   - 交易案例图片：按文件名增量，流式 tar 到 E:\code\backups\images\（服务器不落盘）
 #
@@ -9,7 +9,9 @@ param(
     [string]$ConfigPath = "E:\code\backups\backup.local.json"
 )
 
-$ErrorActionPreference = "Stop"
+# Windows PowerShell 5.1 下，原生命令写 stderr 会被当成错误；这里统一用 Continue，
+# 再通过 $LASTEXITCODE 显式判断失败。
+$ErrorActionPreference = "Continue"
 
 function Write-Log {
     param([string]$Message)
@@ -43,7 +45,7 @@ if (-not (Test-Path -LiteralPath $ConfigPath)) {
     throw "配置文件不存在: $ConfigPath"
 }
 
-$config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
 
 $required = @("host", "port", "user", "sshKey", "remotePath", "localRoot")
 
@@ -61,7 +63,7 @@ $knownHosts = Join-Path $localRoot "known_hosts"
 
 foreach ($dir in @($localRoot, $dbDir, $imgDir, $logDir)) {
     if (-not (Test-Path -LiteralPath $dir)) {
-        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
     }
 }
 
@@ -118,7 +120,7 @@ try {
     foreach ($setName in $newSets) {
         Write-Log "拉取数据库备份集 $setName"
 
-        & scp @scpArgs -r ("{0}:{1}/backups/{2}" -f $target, $remotePath, $setName) $dbDir
+        & scp @scpArgs -r ("{0}:{1}/backups/{2}" -f $target, $remotePath, $setName) $dbDir 2>$null
 
         if ($LASTEXITCODE -ne 0) {
             throw "拉取备份集失败: $setName"
@@ -143,7 +145,9 @@ try {
         $listFile = Join-Path $logDir ("images-" + $stamp + ".txt")
         $batFile = Join-Path $logDir ("pull-images-" + $stamp + ".bat")
 
-        Set-Content -LiteralPath $listFile -Value $missing -Encoding ASCII
+        # 必须用 LF 写文件：容器的 GNU tar 会把 CRLF 里的 \r 当成文件名的一部分。
+        $listContent = ($missing -join "`n") + "`n"
+        [System.IO.File]::WriteAllText($listFile, $listContent, (New-Object System.Text.ASCIIEncoding))
 
         $batContent = @"
 @echo off
@@ -162,6 +166,16 @@ exit /b %ERRORLEVEL%
 
         if ($imageExit -ne 0) {
             throw "图片拉取失败（exit $imageExit）"
+        }
+
+        $stillMissing = @(
+            $missing | Where-Object {
+                -not (Test-Path -LiteralPath (Join-Path $imgDir $_))
+            }
+        )
+
+        if ($stillMissing.Count -gt 0) {
+            throw ("图片拉取后仍缺失 {0} 个文件" -f $stillMissing.Count)
         }
 
         Write-Log "图片增量拉取完成"
