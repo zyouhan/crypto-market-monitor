@@ -1,9 +1,34 @@
-# 公网 IP / HTTP 阶段
+# 生产环境建议用域名，交给 Caddy 自动申请 HTTPS，并只在 HTTPS 站点里开 HSTS：
 #
-# 以后有域名时，把下面这行改成域名即可（Caddy 会自动申请 HTTPS 证书）：
 #   monitor.example.com {
+#       encode gzip
+#
+#       header {
+#           Strict-Transport-Security "max-age=31536000; includeSubDomains"
+#           X-Content-Type-Options "nosniff"
+#           Referrer-Policy "strict-origin-when-cross-origin"
+#           X-Frame-Options "DENY"
+#       }
+#
+#       handle /api/* {
+#           reverse_proxy 127.0.0.1:4000
+#       }
+#
+#       handle {
+#           reverse_proxy 127.0.0.1:3000
+#       }
+#   }
+#
+# 下面是纯 IP / HTTP 阶段的示例（无 HSTS，因为 HTTP 下浏览器会忽略它）。
+
 :80 {
     encode gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        X-Frame-Options "DENY"
+    }
 
     handle /api/* {
         reverse_proxy 127.0.0.1:4000

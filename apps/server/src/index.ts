@@ -34,6 +34,9 @@ const HOST = process.env.HOST || "0.0.0.0";
 
 app.disable("x-powered-by");
 
+// Caddy 从 127.0.0.1 反代，信任 loopback 传来的 X-Forwarded-For，登录限流才能拿到真实客户端 IP。
+app.set("trust proxy", "loopback");
+
 app.use(express.json({ limit: "8mb" }));
 app.use(compression());
 app.use(cookieParser());

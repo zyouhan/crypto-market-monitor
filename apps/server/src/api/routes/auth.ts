@@ -7,10 +7,15 @@ import {
   verifyCredentials
 } from "../auth";
 import { failure, success } from "../middleware";
+import {
+  clearLoginFailures,
+  loginRateLimit,
+  recordLoginFailure
+} from "../rate-limit";
 
 export const authRouter: Router = Router();
 
-authRouter.post("/login", (req, res) => {
+authRouter.post("/login", loginRateLimit, (req, res) => {
   const { username, password } = req.body ?? {};
 
   if (
@@ -24,10 +29,12 @@ authRouter.post("/login", (req, res) => {
   }
 
   if (!verifyCredentials(username, password)) {
+    recordLoginFailure(req);
     res.status(401).json(failure("用户名或密码错误"));
     return;
   }
 
+  clearLoginFailures(req);
   setSessionCookie(res, username);
 
   res.json(success({ username }, "登录成功"));

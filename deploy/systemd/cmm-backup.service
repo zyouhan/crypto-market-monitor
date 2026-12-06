@@ -1,0 +1,9 @@
+[Unit]
+Description=Crypto Market Monitor daily database backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/crypto-market-monitor
+ExecStart=/opt/crypto-market-monitor/scripts/backup-db.sh
