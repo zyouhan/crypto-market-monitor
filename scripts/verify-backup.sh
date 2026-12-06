@@ -24,8 +24,10 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 gunzip -c "$SET_DIR/db.sqlite.gz" > "$TMP_DIR/db.sqlite"
 
-docker compose run --rm --no-deps --entrypoint node \
-  -v "$TMP_DIR:/backup:ro" server -e '
+# 注意：备份库是 WAL 模式，只读挂载时 SQLite 无法创建 -shm，会报 SQLITE_CANTOPEN；
+# 所以这里对临时目录用可写挂载（只是临时目录，不影响生产数据卷）。
+docker compose run --rm -T --no-deps --entrypoint node \
+  -v "$TMP_DIR:/backup" server -e '
 const Database = require("better-sqlite3");
 const db = new Database("/backup/db.sqlite", { readonly: true });
 const check = db.pragma("integrity_check");

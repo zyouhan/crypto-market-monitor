@@ -62,7 +62,7 @@ log "停止 server"
 docker compose stop server
 
 log "写入数据库并清理 WAL/SHM"
-docker compose run --rm --no-deps \
+docker compose run --rm -T --no-deps \
   -v "$TMP_DIR:/restore:ro" \
   --entrypoint sh server -c \
   'cp /restore/crypto-market-monitor.db /app/data/crypto-market-monitor.db && rm -f /app/data/crypto-market-monitor.db-wal /app/data/crypto-market-monitor.db-shm'
@@ -79,7 +79,7 @@ fi
 
 if [ -n "$WITH_IMAGES" ]; then
   if [ -d "$WITH_IMAGES" ]; then
-    docker compose run --rm --no-deps \
+    docker compose run --rm -T --no-deps \
       -v "$WITH_IMAGES:/images:ro" \
       --entrypoint sh server -c \
       'mkdir -p /app/data/case-images && cp -a /images/. /app/data/case-images/'
