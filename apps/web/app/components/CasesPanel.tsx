@@ -15,12 +15,9 @@ import { Pagination } from "./Pagination";
 const PAGE_SIZE = 12;
 const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
 const MAX_FULL_BYTES = 100 * 1024 * 1024;
-const MAX_THUMB_BYTES = 1024 * 1024;
 const MAX_EDGE = 10000;
 const MAX_PIXELS = 40_000_000;
 const FULL_QUALITY = 0.9;
-const THUMB_MAX_EDGE = 360;
-const THUMB_QUALITY = 0.72;
 
 interface CaseImage {
   id: number;
@@ -53,7 +50,6 @@ interface CasePage {
 
 interface CompressedImage {
   full: string;
-  thumb: string;
   width: number;
   height: number;
 }
@@ -140,29 +136,19 @@ async function compressImage(file: File): Promise<CompressedImage> {
     throw new Error("图片总像素不能超过 4000 万");
   }
 
-  // 全图保留原始分辨率，只做 JPEG q=0.90 转码。
+  // 只生成全图：列表、详情和预览都用全图，由浏览器缩放，不再单独生成缩略图。
   const full = renderJpeg(
     image,
     Math.max(width, height),
     FULL_QUALITY
-  );
-  const thumb = renderJpeg(
-    image,
-    THUMB_MAX_EDGE,
-    THUMB_QUALITY
   );
 
   if (dataUrlBytes(full.dataUrl) > MAX_FULL_BYTES) {
     throw new Error("压缩后的全图超过 100MB");
   }
 
-  if (dataUrlBytes(thumb.dataUrl) > MAX_THUMB_BYTES) {
-    throw new Error("缩略图超过 1MB");
-  }
-
   return {
     full: full.dataUrl,
-    thumb: thumb.dataUrl,
     width: full.width,
     height: full.height
   };
@@ -517,7 +503,7 @@ export function CasesPanel() {
               <div className="case-cover">
                 {item.cover_image_id ? (
                   <img
-                    src={imageUrl(item.cover_image_id, "thumb")}
+                    src={imageUrl(item.cover_image_id, "full")}
                     alt=""
                     loading="lazy"
                   />
@@ -656,7 +642,7 @@ export function CasesPanel() {
                       onClick={() => setPreviewImageId(image.id)}
                     >
                       <img
-                        src={imageUrl(image.id, "thumb")}
+                        src={imageUrl(image.id, "full")}
                         alt=""
                         loading="lazy"
                       />

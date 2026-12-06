@@ -422,13 +422,18 @@ casesRouter.post("/:id/images", (req, res) => {
   }
 
   let full: DecodedImage;
-  let thumb: DecodedImage;
+  let thumb: DecodedImage | null = null;
   const width = Number(req.body?.width);
   const height = Number(req.body?.height);
 
   try {
     full = decodeImage(req.body?.full, MAX_FULL_BYTES, "完整图");
-    thumb = decodeImage(req.body?.thumb, MAX_THUMB_BYTES, "缩略图");
+
+    // 兼容旧客户端：仍传 thumb 时保存独立缩略图。
+    // 新客户端不再上传缩略图，直接用全图作为缩略图。
+    if (req.body?.thumb) {
+      thumb = decodeImage(req.body?.thumb, MAX_THUMB_BYTES, "缩略图");
+    }
   } catch (error) {
     res.status(400).json(
       failure(error instanceof Error ? error.message : "图片格式不正确")
@@ -450,14 +455,19 @@ casesRouter.post("/:id/images", (req, res) => {
 
   const uuid = crypto.randomUUID();
   const fullFilename = `${uuid}-full.${full.extension}`;
-  const thumbFilename = `${uuid}-thumb.${thumb.extension}`;
+  const thumbFilename = thumb
+    ? `${uuid}-thumb.${thumb.extension}`
+    : fullFilename;
   const fullPath = imagePath(fullFilename);
-  const thumbPath = imagePath(thumbFilename);
+  const thumbPath = thumb ? imagePath(thumbFilename) : null;
 
   try {
     fs.mkdirSync(IMAGE_ROOT, { recursive: true });
     fs.writeFileSync(fullPath, full.buffer);
-    fs.writeFileSync(thumbPath, thumb.buffer);
+
+    if (thumb && thumbPath) {
+      fs.writeFileSync(thumbPath, thumb.buffer);
+    }
   } catch (error) {
     removeFiles([fullFilename, thumbFilename]);
     res.status(500).json(failure("图片保存失败"));
