@@ -104,5 +104,17 @@ export function errorHandler(
     return;
   }
 
+  const status = (error as { status?: number }).status;
+
+  if (status === 413) {
+    res.status(413).json(failure("请求体过大"));
+    return;
+  }
+
+  if (status === 400) {
+    res.status(400).json(failure("请求体格式不正确"));
+    return;
+  }
+
   res.status(500).json(failure("服务器内部错误"));
 }

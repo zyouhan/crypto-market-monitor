@@ -19,8 +19,8 @@ const IMAGE_ROOT = path.join(
 );
 const MAX_IMAGES_TOTAL = 200;
 const MAX_IMAGES_PER_CASE = 50;
-const MAX_FULL_BYTES = 2.5 * 1024 * 1024;
-const MAX_THUMB_BYTES = 500 * 1024;
+const MAX_FULL_BYTES = 100 * 1024 * 1024;
+const MAX_THUMB_BYTES = 1024 * 1024;
 const MAX_TITLE = 120;
 const MAX_DESCRIPTION = 5000;
 const MAX_LIMIT = 50;

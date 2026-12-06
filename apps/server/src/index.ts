@@ -37,7 +37,6 @@ app.disable("x-powered-by");
 // Caddy 从 127.0.0.1 反代，信任 loopback 传来的 X-Forwarded-For，登录限流才能拿到真实客户端 IP。
 app.set("trust proxy", "loopback");
 
-app.use(express.json({ limit: "8mb" }));
 app.use(compression());
 app.use(cookieParser());
 
@@ -57,14 +56,26 @@ app.get("/api/health", (_req, res) => {
 });
 
 /**
- * 登录 / 退出 / 登录状态
+ * 登录 / 退出 / 登录状态。
+ * 登录接口只需要小体积 JSON，单独限制，避免大请求体打到这里。
  */
-app.use("/api/auth", authRouter);
+app.use("/api/auth", express.json({ limit: "1mb" }), authRouter);
 
 /**
- * 以下接口全部需要登录
+ * 以下接口全部需要登录。
+ * 先鉴权再解析请求体：未登录的大体积上传不会进入 JSON 解析。
  */
 app.use("/api", requireAuth);
+
+/**
+ * 案例图片上传单独放宽到 150MB（100MB 二进制转 base64 约 133MB）。
+ * 其余接口保持 8MB 上限。
+ */
+app.use(
+  "/api/cases/:id/images",
+  express.json({ limit: "150mb" })
+);
+app.use("/api", express.json({ limit: "8mb" }));
 
 app.use("/api/monitors", monitorsRouter);
 app.use("/api/conditions", conditionsRouter);

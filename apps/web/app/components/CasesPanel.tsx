@@ -13,8 +13,14 @@ import { useConfirm } from "./ConfirmDialog";
 import { Pagination } from "./Pagination";
 
 const PAGE_SIZE = 12;
-const FULL_MAX_EDGE = 1600;
+const MAX_SOURCE_BYTES = 100 * 1024 * 1024;
+const MAX_FULL_BYTES = 100 * 1024 * 1024;
+const MAX_THUMB_BYTES = 1024 * 1024;
+const MAX_EDGE = 10000;
+const MAX_PIXELS = 40_000_000;
+const FULL_QUALITY = 0.9;
 const THUMB_MAX_EDGE = 360;
+const THUMB_QUALITY = 0.72;
 
 interface CaseImage {
   id: number;
@@ -100,18 +106,59 @@ function renderJpeg(
   };
 }
 
+function dataUrlBytes(dataUrl: string): number {
+  const comma = dataUrl.indexOf(",");
+
+  if (comma < 0) {
+    return 0;
+  }
+
+  const base64 = dataUrl.slice(comma + 1);
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+
+  return Math.floor((base64.length * 3) / 4) - padding;
+}
+
 async function compressImage(file: File): Promise<CompressedImage> {
   if (!file.type.startsWith("image/")) {
     throw new Error("请选择图片文件");
   }
 
-  if (file.size > 15 * 1024 * 1024) {
-    throw new Error("原始图片不能超过 15MB");
+  if (file.size > MAX_SOURCE_BYTES) {
+    throw new Error("原始图片不能超过 100MB");
   }
 
   const image = await loadImage(file);
-  const full = renderJpeg(image, FULL_MAX_EDGE, 0.82);
-  const thumb = renderJpeg(image, THUMB_MAX_EDGE, 0.72);
+  const width = image.naturalWidth;
+  const height = image.naturalHeight;
+
+  if (width > MAX_EDGE || height > MAX_EDGE) {
+    throw new Error("图片单边不能超过 10000px");
+  }
+
+  if (width * height > MAX_PIXELS) {
+    throw new Error("图片总像素不能超过 4000 万");
+  }
+
+  // 全图保留原始分辨率，只做 JPEG q=0.90 转码。
+  const full = renderJpeg(
+    image,
+    Math.max(width, height),
+    FULL_QUALITY
+  );
+  const thumb = renderJpeg(
+    image,
+    THUMB_MAX_EDGE,
+    THUMB_QUALITY
+  );
+
+  if (dataUrlBytes(full.dataUrl) > MAX_FULL_BYTES) {
+    throw new Error("压缩后的全图超过 100MB");
+  }
+
+  if (dataUrlBytes(thumb.dataUrl) > MAX_THUMB_BYTES) {
+    throw new Error("缩略图超过 1MB");
+  }
 
   return {
     full: full.dataUrl,
