@@ -14,4 +14,7 @@ apps/desktop/config.json
 # 本地部署笔记，不纳入版本库
 DEPLOY.md
 
+# 备份说明含主机/端口等环境信息，只保存在本机
+docs/backup.md
+
 *.tsbuildinfo
