@@ -4,6 +4,7 @@ import { URL } from "node:url";
 import { SocksProxyAgent } from "socks-proxy-agent";
 
 import type { Kline } from "../indicators/types";
+import { resolveBinanceSymbol } from "./symbols";
 
 const BINANCE_BASE_URL =
   process.env.BINANCE_BASE_URL || "https://fapi.binance.com";
@@ -144,6 +145,8 @@ export async function getKlines(
     throw new Error(`Invalid Binance symbol: ${symbol}`);
   }
 
+  const mapping = resolveBinanceSymbol(normalizedSymbol);
+
   if (!isValidInterval(interval)) {
     throw new Error(`Unsupported K-line interval: ${interval}`);
   }
@@ -161,7 +164,7 @@ export async function getKlines(
 
   const url = new URL("/fapi/v1/klines", baseUrl);
 
-  url.searchParams.set("symbol", normalizedSymbol);
+  url.searchParams.set("symbol", mapping.requestSymbol);
   url.searchParams.set("interval", interval);
   url.searchParams.set("limit", String(safeLimit));
 
@@ -184,11 +187,11 @@ export async function getKlines(
     })
     .map((row) => ({
       openTime: Number(row[0]),
-      open: Number(row[1]),
-      high: Number(row[2]),
-      low: Number(row[3]),
-      close: Number(row[4]),
-      volume: Number(row[5]),
+      open: Number(row[1]) / mapping.priceScale,
+      high: Number(row[2]) / mapping.priceScale,
+      low: Number(row[3]) / mapping.priceScale,
+      close: Number(row[4]) / mapping.priceScale,
+      volume: Number(row[5]) * mapping.priceScale,
       closeTime: Number(row[6])
     }))
     .filter((kline) => {

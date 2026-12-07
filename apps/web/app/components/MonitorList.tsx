@@ -24,11 +24,6 @@ interface MonitorListProps {
   onEdit: (item: MonitorItem) => void;
   onDelete: (item: MonitorItem) => void;
   onRefresh: (item: MonitorItem) => void;
-  onClosePosition: (item: MonitorItem) => void;
-  onTradeAction: (
-    item: MonitorItem,
-    action: "T_LONG" | "T_SHORT"
-  ) => void;
   onBatchRefresh: (ids: number[]) => Promise<void>;
   onBatchDelete: (ids: number[]) => Promise<void>;
   onBatchNotify: (
@@ -100,8 +95,6 @@ export function MonitorList({
   onEdit,
   onDelete,
   onRefresh,
-  onClosePosition,
-  onTradeAction,
   onBatchRefresh,
   onBatchDelete,
   onBatchNotify
@@ -291,8 +284,6 @@ export function MonitorList({
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onRefresh={onRefresh}
-                onClosePosition={onClosePosition}
-                onTradeAction={onTradeAction}
               />
             ))}
           </div>

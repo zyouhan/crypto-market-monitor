@@ -1210,7 +1210,7 @@ td {
     100px
     minmax(190px, 1.2fr)
     minmax(160px, 1fr)
-    170px;
+    92px;
   gap: 12px;
   align-items: center;
 }
@@ -1297,6 +1297,17 @@ td {
 
 .monitor-row-grid {
   padding: 14px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.monitor-row-grid:hover {
+  background: #0c1420;
+}
+
+.monitor-row-grid button,
+.monitor-row-grid input {
+  cursor: pointer;
 }
 
 .monitor-cell {
@@ -1467,8 +1478,89 @@ td {
 
 .monitor-action-cell {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.row-actions {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.row-actions-trigger {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #0d131d;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.row-actions-trigger:hover,
+.row-actions-trigger.open {
+  border-color: rgb(109 158 255 / 45%);
+  background: #16243b;
+  color: var(--blue);
+}
+
+.row-actions-caret {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.row-actions-trigger.open .row-actions-caret {
+  color: var(--blue);
+}
+
+.row-actions-menu {
+  position: fixed;
+  z-index: 60;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0f1826;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+.row-actions-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row-actions-item:hover {
+  background: #172438;
+}
+
+.row-actions-item.danger {
+  color: var(--red);
+}
+
+.row-actions-item.danger:hover {
+  background: #3a202b;
+}
+
+.row-actions-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .monitor-detail {
@@ -1494,56 +1586,6 @@ td {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-
-.trade-action-history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #0f1520;
-}
-
-.trade-action-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 7px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.trade-action-row strong {
-  color: var(--yellow);
-  font-size: 12px;
-}
-
-.stop-progress {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin-bottom: 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #0f1520;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.stop-progress .bull {
-  color: var(--green);
-}
-
-.stop-progress .bear {
-  color: var(--red);
 }
 
 .monitor-detail .condition-card {
@@ -2597,6 +2639,54 @@ option {
 .identity-tag.neutral {
   color: var(--muted);
   background: #141c28;
+}
+
+.identity-tag.notify-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.identity-tag.notify-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.identity-tag.notify-tag.on {
+  border-color: rgb(74 222 128 / 35%);
+  background: #10281d;
+  color: var(--green);
+}
+
+.identity-tag.notify-tag.on::before {
+  background: var(--green);
+}
+
+.identity-tag.notify-tag.off {
+  background: #141c28;
+  color: var(--muted);
+}
+
+.identity-tag.notify-tag.sound {
+  border-color: rgb(109 158 255 / 35%);
+  background: #16243b;
+  color: var(--blue);
+}
+
+.identity-tag.notify-tag.sound::before {
+  background: var(--blue);
+}
+
+.identity-tag.notify-tag.muted {
+  background: #141c28;
+  color: var(--muted);
+}
+
+.identity-tag.notify-tag.muted::before {
+  background: #6b7684;
 }
 
 .reference-status-row {

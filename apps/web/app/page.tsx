@@ -329,58 +329,6 @@ export default function HomePage() {
     }
   }
 
-  async function recordTradeAction(
-    item: MonitorItem,
-    action: "T_LONG" | "T_SHORT"
-  ) {
-    const label = action === "T_LONG" ? "正T" : "反T";
-
-    const ok = await confirm({
-      title: `记录${label}操作`,
-      message: `确定记录「${item.name}」的${label}操作吗？`,
-      confirmLabel: "确认记录"
-    });
-
-    if (!ok) {
-      return;
-    }
-
-    try {
-      await api(`/api/monitors/${item.id}/trade-actions`, {
-        method: "POST",
-        body: JSON.stringify({ action })
-      });
-
-      await loadDashboard();
-      setMessage(`已记录「${item.name}」的${label}`);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
-  async function closePosition(item: MonitorItem) {
-    const ok = await confirm({
-      title: "标记平仓",
-      message: `确定将「${item.name}」标记为已平仓，并取消活动的止损观察吗？`,
-      confirmLabel: "标记平仓"
-    });
-
-    if (!ok) {
-      return;
-    }
-
-    try {
-      await api(`/api/monitors/${item.id}/close-position`, {
-        method: "POST"
-      });
-
-      await loadDashboard();
-      setMessage(`监控项「${item.name}」已标记平仓`);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
   async function refreshMonitor(item: MonitorItem) {
     setMonitors((current) =>
       current.map((monitor) =>
@@ -738,10 +686,6 @@ export default function HomePage() {
         onEdit={openEditModal}
         onDelete={(item) => void deleteMonitor(item)}
         onRefresh={(item) => void refreshMonitor(item)}
-        onClosePosition={(item) => void closePosition(item)}
-        onTradeAction={(item, action) =>
-          void recordTradeAction(item, action)
-        }
         onBatchRefresh={(ids) => batchRefreshMonitors(ids)}
         onBatchDelete={(ids) => batchDeleteMonitors(ids)}
         onBatchNotify={(ids, patch) =>

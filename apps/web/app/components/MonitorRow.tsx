@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 
 import {
   eventTypeLabel,
@@ -13,6 +13,7 @@ import {
 } from "../lib/format";
 import { referenceTagItems } from "../lib/reference-trends";
 import { ReferenceTags } from "./ReferenceTags";
+import { RowActionsMenu } from "./RowActionsMenu";
 import { TruncatedText } from "./TruncatedText";
 import type {
   ConditionDisplayItem,
@@ -37,11 +38,6 @@ interface MonitorRowProps {
   onEdit: (item: MonitorItem) => void;
   onDelete: (item: MonitorItem) => void;
   onRefresh: (item: MonitorItem) => void;
-  onClosePosition: (item: MonitorItem) => void;
-  onTradeAction: (
-    item: MonitorItem,
-    action: "T_LONG" | "T_SHORT"
-  ) => void;
 }
 
 interface Tag {
@@ -108,9 +104,7 @@ export function MonitorRow({
   onToggle,
   onEdit,
   onDelete,
-  onRefresh,
-  onClosePosition,
-  onTradeAction
+  onRefresh
 }: MonitorRowProps) {
   const [expanded, setExpanded] = useState(false);
   const tags = statusTags(item);
@@ -166,13 +160,33 @@ export function MonitorRow({
       };
     });
 
+  function handleGridClick(
+    event: MouseEvent<HTMLDivElement>
+  ): void {
+    const target = event.target as HTMLElement;
+
+    if (
+      target.closest(
+        "button, input, select, textarea, a, label, [data-row-actions]"
+      )
+    ) {
+      return;
+    }
+
+    setExpanded((value) => !value);
+  }
+
   return (
     <article
       className={`monitor-row ${expanded ? "expanded" : ""} ${
         selected ? "selected" : ""
       }`}
     >
-      <div className="monitor-row-grid">
+      <div
+        className="monitor-row-grid"
+        onClick={handleGridClick}
+        title="点击空白处展开 / 收起详情"
+      >
         <div className="monitor-cell monitor-select-cell">
           <input
             type="checkbox"
@@ -195,6 +209,20 @@ export function MonitorRow({
             {item.enabled !== 1 && (
               <span className="identity-tag bear">已停用</span>
             )}
+            <span
+              className={`identity-tag notify-tag ${
+                item.wechat_enabled === 1 ? "on" : "off"
+              }`}
+            >
+              {item.wechat_enabled === 1 ? "微信" : "微信关"}
+            </span>
+            <span
+              className={`identity-tag notify-tag ${
+                item.sound_enabled === 1 ? "sound" : "muted"
+              }`}
+            >
+              {item.sound_enabled === 1 ? "声音" : "静音"}
+            </span>
             {item.track_stats === 1 && (
               <span className="identity-tag neutral">
                 统计中
@@ -326,42 +354,34 @@ export function MonitorRow({
         </div>
 
         <div className="monitor-cell monitor-action-cell">
-          <button
-            type="button"
-            className="button small"
-            disabled={item.pending}
-            onClick={() => onRefresh(item)}
-          >
-            {item.pending ? "请求中" : "请求"}
-          </button>
-          <button
-            type="button"
-            className="button small"
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? "收起" : "详情"}
-          </button>
-          <button
-            type="button"
-            className="button small"
-            onClick={() => onEdit(item)}
-          >
-            编辑
-          </button>
-          <button
-            type="button"
-            className="button small danger"
-            onClick={() => onDelete(item)}
-          >
-            删除
-          </button>
+          <RowActionsMenu
+            actions={[
+              {
+                key: "refresh",
+                label: item.pending ? "请求中…" : "请求刷新",
+                disabled: item.pending,
+                onSelect: () => onRefresh(item)
+              },
+              {
+                key: "edit",
+                label: "编辑",
+                onSelect: () => onEdit(item)
+              },
+              {
+                key: "delete",
+                label: "删除",
+                danger: true,
+                onSelect: () => onDelete(item)
+              }
+            ]}
+          />
         </div>
       </div>
 
       {expanded && (
         <div className="monitor-detail">
           <div className="detail-switches">
-            <span className="detail-label">通知与控制</span>
+            <span className="detail-label">通知设置</span>
 
             <label className="switch-chip">
               <input
@@ -414,73 +434,7 @@ export function MonitorRow({
               />
               系统通知
             </label>
-
-            <button
-              type="button"
-              className="button small"
-              onClick={() => onTradeAction(item, "T_LONG")}
-            >
-              记录正T
-            </button>
-
-            <button
-              type="button"
-              className="button small"
-              onClick={() => onTradeAction(item, "T_SHORT")}
-            >
-              记录反T
-            </button>
-
-            <button
-              type="button"
-              className="button small"
-              onClick={() => onClosePosition(item)}
-            >
-              标记已平仓
-            </button>
           </div>
-
-          {(item.trade_actions?.length ?? 0) > 0 && (
-            <div className="trade-action-history">
-              <span className="detail-label">最近 T / 平仓记录</span>
-
-              {item.trade_actions?.map((action) => (
-                <div
-                  className="trade-action-row"
-                  key={action.id}
-                >
-                  <strong>
-                    {action.action === "T_LONG"
-                      ? "正T"
-                      : action.action === "T_SHORT"
-                        ? "反T"
-                        : "清仓"}
-                  </strong>
-                  <span>{formatPrice(action.price)}</span>
-                  <span>{formatTime(action.created_at)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {item.active_stop_watch && (
-            <div className="stop-progress">
-              <span className="detail-label">止损观察</span>
-              <span>
-                入场 {formatPrice(item.active_stop_watch.entry_price)}
-              </span>
-              <span>
-                止损 {formatPrice(item.active_stop_watch.stop_price)}
-              </span>
-              <span className="bull">
-                最高 +{item.active_stop_watch.max_favorable_r.toFixed(2)}R
-              </span>
-              <span className="bear">
-                最大回撤 -
-                {item.active_stop_watch.max_adverse_r.toFixed(2)}R
-              </span>
-            </div>
-          )}
 
           <div className="detail-condition-grid">
             {item.conditions.map((condition) => (
