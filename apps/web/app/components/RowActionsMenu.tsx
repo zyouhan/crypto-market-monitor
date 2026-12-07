@@ -133,6 +133,8 @@ export function RowActionsMenu({
         ref={triggerRef}
         type="button"
         className={`row-actions-trigger ${open ? "open" : ""}`}
+        aria-label="更多操作"
+        title="更多操作"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -143,10 +145,17 @@ export function RowActionsMenu({
           }
         }}
       >
-        操作
-        <span className="row-actions-caret" aria-hidden="true">
-          ▾
-        </span>
+        <svg
+          viewBox="0 0 16 16"
+          width="15"
+          height="15"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <circle cx="3" cy="8" r="1.4" />
+          <circle cx="8" cy="8" r="1.4" />
+          <circle cx="13" cy="8" r="1.4" />
+        </svg>
       </button>
 
       {open && position && (
