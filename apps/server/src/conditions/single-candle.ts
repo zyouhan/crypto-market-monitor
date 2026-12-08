@@ -27,6 +27,8 @@ interface SingleCandleParams extends SingleCandleShapeParams {
   minVolumeRatio: number;
   cooldownBars: number;
   trendFilter: boolean;
+  requireColor: boolean;
+  colorExceptionRatio: number;
 }
 
 const DEFAULT_SHAPE: SingleCandleShapeParams = {
@@ -43,7 +45,9 @@ const DEFAULT_PARAMS: Omit<SingleCandleParams, "patterns"> = {
   minRangeAtr: 0,
   minVolumeRatio: 0,
   cooldownBars: 3,
-  trendFilter: false
+  trendFilter: true,
+  requireColor: true,
+  colorExceptionRatio: 2
 };
 
 function numberParam(
@@ -162,6 +166,17 @@ function readParams(raw: unknown): SingleCandleParams {
       "最小量比"
     ),
     cooldownBars,
+    requireColor:
+      typeof input.requireColor === "boolean"
+        ? input.requireColor
+        : DEFAULT_PARAMS.requireColor,
+    colorExceptionRatio: numberParam(
+      input.colorExceptionRatio,
+      DEFAULT_PARAMS.colorExceptionRatio,
+      0,
+      10,
+      "颜色例外倍数"
+    ),
     trendFilter:
       typeof input.trendFilter === "boolean"
         ? input.trendFilter
@@ -193,6 +208,9 @@ interface QualityMetrics {
   rangeAtr: number | null;
   volumeRatio: number | null;
   trendOk: boolean;
+  color: "bullish" | "bearish" | "neutral";
+  colorExempt: boolean;
+  colorBypassed: boolean;
 }
 
 interface ValidHit extends ResolvedHit {
@@ -281,13 +299,49 @@ function qualityMetrics(
   side: ResolvedSide,
   params: SingleCandleParams,
   atrValues: Array<number | null>,
-  emaValues: Array<number | null>
+  emaValues: Array<number | null>,
+  options: { exemptColor?: boolean } = {}
 ): QualityMetrics | null {
   const kline = klines[index];
   const metrics = kline ? singleCandleMetrics(kline) : null;
 
   if (!kline || !metrics) {
     return null;
+  }
+
+  // 平盘（开盘=收盘）就是标准十字星，颜色中性，直接放行；
+  // doji 形态本身也豁免颜色；其余形态默认要求见顶阴线、见底阳线。
+  const flat = kline.close === kline.open;
+  const color: QualityMetrics["color"] = flat
+    ? "neutral"
+    : kline.close > kline.open
+      ? "bullish"
+      : "bearish";
+  const expected = side === "bottom" ? "bullish" : "bearish";
+  const colorExempt = flat || options.exemptColor === true;
+  let colorBypassed = false;
+
+  if (
+    params.requireColor &&
+    !colorExempt &&
+    color !== expected
+  ) {
+    const previousKline = klines[index - 1];
+    const previousMetrics = previousKline
+      ? singleCandleMetrics(previousKline)
+      : null;
+    const bypass =
+      params.colorExceptionRatio > 0 &&
+      previousMetrics !== null &&
+      previousMetrics.range > 0 &&
+      metrics.range >=
+        previousMetrics.range * params.colorExceptionRatio;
+
+    if (!bypass) {
+      return null;
+    }
+
+    colorBypassed = true;
   }
 
   const atr = atrValues[index] ?? null;
@@ -333,7 +387,10 @@ function qualityMetrics(
     atr,
     rangeAtr,
     volumeRatio,
-    trendOk
+    trendOk,
+    color,
+    colorExempt,
+    colorBypassed
   };
 }
 
@@ -358,7 +415,8 @@ function validHitsAt(
       hit.side,
       params,
       atrValues,
-      emaValues
+      emaValues,
+      { exemptColor: hit.pattern.key === "doji" }
     );
 
     if (quality) {
@@ -430,6 +488,30 @@ function display(
           : "--"
     },
     {
+      label: "颜色",
+      value: !primary
+        ? "--"
+        : `${
+            primary.quality.color === "bullish"
+              ? "阳"
+              : primary.quality.color === "bearish"
+                ? "阴"
+                : "平"
+          }${
+            primary.quality.colorExempt
+              ? "（十字星豁免）"
+              : primary.quality.colorBypassed
+                ? "（振幅例外）"
+                : ""
+          }`,
+      tone:
+        primary?.quality.color === "bullish"
+          ? "bull"
+          : primary?.quality.color === "bearish"
+            ? "bear"
+            : "neutral"
+    },
+    {
       label: "明细",
       value: metrics
         ? `实体 ${(metrics.bodyRatio * 100).toFixed(1)}% · 上影 ${(metrics.upperRatio * 100).toFixed(1)}% · 下影 ${(metrics.lowerRatio * 100).toFixed(1)}% · 振幅 ${
@@ -486,6 +568,9 @@ function buildPoint(
       body_ratio: metrics?.bodyRatio ?? null,
       upper_ratio: metrics?.upperRatio ?? null,
       lower_ratio: metrics?.lowerRatio ?? null,
+      color: primary?.quality.color ?? null,
+      color_exempt: primary?.quality.colorExempt ?? null,
+      color_bypassed: primary?.quality.colorBypassed ?? null,
       range_atr: primary?.quality.rangeAtr ?? null,
       volume_ratio: primary?.quality.volumeRatio ?? null,
       trend_ok: primary?.quality.trendOk ?? null
@@ -579,7 +664,7 @@ export const singleCandleDefinition: ConditionDefinition = {
   kind: "SINGLE_CANDLE",
   label: "单根K线形态",
   description:
-    "识别十字星、长上影线、长下影线、锤子线、流星线、纺锤线等单根 K 线形态；只在收盘 K 线上计算。",
+    "识别十字星、长上影线、长下影线、锤子线、流星线、纺锤线等单根 K 线形态；只在收盘 K 线上计算。见顶默认要求阴线、见底默认要求阳线，平盘与十字星豁免。",
   roles: ["trigger"],
   defaultRole: "trigger",
   summaryTemplate: "单根K线 · {patterns}",
@@ -655,6 +740,23 @@ export const singleCandleDefinition: ConditionDefinition = {
         { value: "bottom", label: "固定见底" }
       ],
       help: "自动：前一根收盘 ≥ EMA20 见顶，< EMA20 见底"
+    },
+    {
+      key: "requireColor",
+      label: "颜色过滤",
+      type: "boolean",
+      defaultValue: DEFAULT_PARAMS.requireColor,
+      help: "见顶需阴线（收盘 < 开盘），见底需阳线（收盘 > 开盘）；平盘和十字星豁免"
+    },
+    {
+      key: "colorExceptionRatio",
+      label: "颜色例外倍数",
+      type: "number",
+      min: 0,
+      max: 10,
+      step: 0.5,
+      defaultValue: DEFAULT_PARAMS.colorExceptionRatio,
+      help: "当前振幅 ≥ 前一根振幅 × 倍数时，颜色不符也放行；0 表示严格颜色"
     },
     {
       key: "minRangeAtr",
