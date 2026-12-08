@@ -233,6 +233,16 @@ function evaluateLogicalSignals(input: {
       continue;
     }
 
+    // 以当前入场 K 线上“刚刚发生”的触发条件为准；
+    // 大周期条件的最新点会保留数分钟，不能让它抢走小周期新事件的归属。
+    const freshTriggers = positiveTriggers.filter(
+      (runtime) =>
+        points.get(runtime)?.time === kline.closeTime
+    );
+    const primarySource =
+      freshTriggers.length > 0
+        ? freshTriggers
+        : positiveTriggers;
     const direction = points.get(positiveTriggers[0])
       ?.direction as SignalDirection;
     const directionMatches = positiveTriggers.every(
@@ -282,7 +292,7 @@ function evaluateLogicalSignals(input: {
       continue;
     }
 
-    const primary = positiveTriggers[0];
+    const primary = primarySource[0];
     const primaryPoint = points.get(primary) as ConditionPoint;
     const rawStop = primaryPoint.payload.stopPrice;
     const stopPrice =
@@ -303,7 +313,7 @@ function evaluateLogicalSignals(input: {
       interval: input.monitor.interval,
       eventTime: kline.closeTime,
       triggerCandleTime: triggerCandleTimeOf(
-        positiveTriggers.map((runtime) => ({
+        primarySource.map((runtime) => ({
           interval: runtime.interval,
           point: points.get(runtime) as ConditionPoint
         }))
