@@ -13,6 +13,7 @@ import {
   buildPresetConditions,
   type MonitorPreset
 } from "../lib/monitor-presets";
+import { INTERVALS, type Interval } from "../lib/intervals";
 import type {
   ConditionCatalogItem,
   ConditionKind,
@@ -33,24 +34,6 @@ function logicLabel(logic: ConditionLogic): string {
   return "非";
 }
 
-const INTERVALS = [
-  "1m",
-  "3m",
-  "5m",
-  "15m",
-  "30m",
-  "1h",
-  "2h",
-  "4h",
-  "6h",
-  "8h",
-  "12h",
-  "1d",
-  "3d",
-  "1w",
-  "1M"
-];
-
 interface MonitorModalProps {
   item: MonitorItem | null;
   catalog: ConditionCatalogItem[];
@@ -62,7 +45,7 @@ interface MonitorModalProps {
 }
 
 function intervalIndex(interval: string): number {
-  const index = INTERVALS.indexOf(interval);
+  const index = INTERVALS.indexOf(interval as Interval);
 
   return index >= 0 ? index : 0;
 }
@@ -717,7 +700,7 @@ export function MonitorModal({
               key={`${condition.kind}-${condition.role}-${index}`}
               value={condition}
               catalog={catalog}
-              intervals={INTERVALS}
+              intervals={[...INTERVALS]}
               onChange={(next) =>
                 updateCondition(index, next)
               }

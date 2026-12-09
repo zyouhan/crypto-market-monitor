@@ -18,9 +18,9 @@ import { SoundSettings } from "./components/SoundSettings";
 import { useMonitorRuntime } from "./components/MonitorRuntimeProvider";
 import { api, errorMessage } from "./lib/api";
 import { isAlertSignal } from "./lib/format";
+import { intervalRank } from "./lib/intervals";
 import type {
   ConditionCatalogItem,
-  ConditionKind,
   MonitorItem,
   MonitorSignalItem,
   SaveMonitorPayload,
@@ -28,31 +28,24 @@ import type {
   SignalStats
 } from "./types";
 
-type MonitorCategory = "all" | ConditionKind;
+const ALL_CATEGORY = "all";
 
-const TRIGGER_TAB_LABELS: Record<ConditionKind, string> = {
-  EMA_CROSS: "EMA 交叉",
-  KDJ_EXTREME: "KDJ 极值",
-  VOLUME_SPIKE: "成交量",
-  PRICE_LEVEL: "压力支撑",
-  MACD_DEA_TURN: "MACD",
-  MACD_DEA_ZONE: "DEA 区间",
-  MACD_DIF_ZERO: "DIF 零轴",
-  KDJ_JK_CROSS: "KDJ J/K",
-  CANDLE_PATTERN: "K线形态",
-  SINGLE_CANDLE: "单根形态",
-  ADX_TREND: "ADX",
-  EMA_FAST_TURN: "EMA 快线"
-};
+type MonitorCategory = string;
 
-function monitorCategory(
-  monitor: MonitorItem
-): ConditionKind | null {
-  const trigger = monitor.conditions.find(
-    (condition) => condition.role === "trigger"
-  );
+function monitorIntervals(monitor: MonitorItem): string[] {
+  const intervals = new Set<string>();
 
-  return trigger?.kind ?? null;
+  if (monitor.interval) {
+    intervals.add(monitor.interval);
+  }
+
+  for (const condition of monitor.conditions) {
+    if (condition.interval) {
+      intervals.add(condition.interval);
+    }
+  }
+
+  return Array.from(intervals);
 }
 
 export default function HomePage() {
@@ -79,7 +72,7 @@ export default function HomePage() {
   });
   const [search, setSearch] = useState("");
   const [category, setCategory] =
-    useState<MonitorCategory>("all");
+    useState<MonitorCategory>(ALL_CATEGORY);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<MonitorItem | null>(null);
@@ -129,32 +122,34 @@ export default function HomePage() {
     return map;
   }, [alerts]);
 
-  const categoryCounts = useMemo(() => {
-    const counts = {
-      all: monitors.length
-    } as Record<MonitorCategory, number>;
-
-    for (const definition of catalog) {
-      counts[definition.kind] = 0;
-    }
+  const intervalTabs = useMemo(() => {
+    const counts = new Map<string, number>();
 
     for (const monitor of monitors) {
-      const kind = monitorCategory(monitor);
-
-      if (kind) {
-        counts[kind] = (counts[kind] ?? 0) + 1;
+      for (const interval of monitorIntervals(monitor)) {
+        counts.set(interval, (counts.get(interval) ?? 0) + 1);
       }
     }
 
-    return counts;
-  }, [monitors, catalog]);
+    return Array.from(counts.entries())
+      .sort(
+        ([left], [right]) =>
+          intervalRank(left) - intervalRank(right) ||
+          left.localeCompare(right)
+      )
+      .map(([interval, count]) => ({
+        key: interval,
+        label: interval,
+        count
+      }));
+  }, [monitors]);
 
   const filteredMonitors = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     const filtered = monitors.filter((monitor) => {
       if (
-        category !== "all" &&
-        monitorCategory(monitor) !== category
+        category !== ALL_CATEGORY &&
+        !monitorIntervals(monitor).includes(category)
       ) {
         return false;
       }
@@ -187,6 +182,20 @@ export default function HomePage() {
     search,
     latestAlertByMonitor
   ]);
+
+  useEffect(() => {
+    if (category === ALL_CATEGORY) {
+      return;
+    }
+
+    if (
+      !monitors.some((monitor) =>
+        monitorIntervals(monitor).includes(category)
+      )
+    ) {
+      setCategory(ALL_CATEGORY);
+    }
+  }, [monitors, category]);
 
   const hasPending = monitors.some((monitor) => monitor.pending);
 
@@ -653,18 +662,12 @@ export default function HomePage() {
 
       <nav className="monitor-tabs" aria-label="监控项分类">
         {[
+          ...intervalTabs,
           {
-            key: "all" as MonitorCategory,
+            key: ALL_CATEGORY,
             label: "全部",
-            count: categoryCounts.all
-          },
-          ...catalog.map((definition) => ({
-            key: definition.kind as MonitorCategory,
-            label:
-              TRIGGER_TAB_LABELS[definition.kind] ??
-              definition.label,
-            count: categoryCounts[definition.kind] ?? 0
-          }))
+            count: monitors.length
+          }
         ].map(({ key, label, count }) => (
           <button
             key={key}
@@ -672,6 +675,11 @@ export default function HomePage() {
             className={`monitor-tab ${
               category === key ? "active" : ""
             }`}
+            title={
+              key === ALL_CATEGORY
+                ? "全部监控项"
+                : "包含该周期的监控项数量（可重复计入）"
+            }
             onClick={() => setCategory(key)}
           >
             {label} <span>{count}</span>

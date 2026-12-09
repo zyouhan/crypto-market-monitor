@@ -1166,6 +1166,7 @@ td {
 
 .monitor-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 26px;
   margin: 14px 0 10px;
   border-bottom: 1px solid var(--border);
