@@ -40,6 +40,9 @@ import type {
 
 const MAX_ACTIVE = 2;
 
+// 暂时隐藏右下角的开单自查悬浮按钮，其他入口不受影响。
+const SHOW_FLOATING_BUTTON = false;
+
 interface SelfCheckItem {
   id: number;
 }
@@ -246,15 +249,17 @@ export function SelfCheckDock() {
 
   return (
     <>
-      <button
-        type="button"
-        className="self-check-fab"
-        aria-label="新建开单自查"
-        onClick={openCreateForm}
-      >
-        <span aria-hidden="true">✓</span>
-        开单自查
-      </button>
+      {SHOW_FLOATING_BUTTON && (
+        <button
+          type="button"
+          className="self-check-fab"
+          aria-label="新建开单自查"
+          onClick={openCreateForm}
+        >
+          <span aria-hidden="true">✓</span>
+          开单自查
+        </button>
+      )}
 
       {open && (
         <div
