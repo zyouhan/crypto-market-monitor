@@ -13,6 +13,14 @@ const DEFAULT_URL = "http://localhost:3000";
 const FALLBACK_URL = "http://***prod-url***/";
 const NOTIFY_TITLE_LIMIT = 120;
 const NOTIFY_BODY_LIMIT = 300;
+const LOADING_URL = `data:text/html;charset=utf-8,${encodeURIComponent(
+  `<body style="background:#080d14;color:#dbe4ef;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+    <div style="text-align:center">
+      <h1 style="font-size:20px;font-weight:600">Crypto Market Monitor</h1>
+      <p style="color:#8b9bb0">正在连接监控服务…</p>
+    </div>
+  </body>`
+)}`;
 
 function sanitizeText(value, limit) {
   if (typeof value !== "string") {
@@ -59,6 +67,18 @@ function normalizeUrl(raw) {
     return url.toString();
   } catch {
     return DEFAULT_URL;
+  }
+}
+
+function isUsableUrl(raw) {
+  try {
+    const url = new URL(raw);
+    return (
+      (url.protocol === "http:" || url.protocol === "https:") &&
+      !raw.includes("***")
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -149,7 +169,7 @@ if (!gotLock) {
       minWidth: 960,
       minHeight: 640,
       backgroundColor: "#080d14",
-      show: false,
+      show: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
         backgroundThrottling: false,
@@ -160,7 +180,6 @@ if (!gotLock) {
     });
 
     mainWindow.once("ready-to-show", () => {
-      mainWindow.show();
       mainWindow.focus();
       mainWindow.webContents.focus();
     });
@@ -200,23 +219,42 @@ if (!gotLock) {
       }
     });
 
-    mainWindow.loadURL(monitorUrl).catch(() => {
-      mainWindow
-        .loadURL(FALLBACK_URL)
-        .catch(() => {
-          mainWindow.loadURL(
-            `data:text/html;charset=utf-8,${encodeURIComponent(
-              `<body style="background:#080d14;color:#dbe4ef;font-family:system-ui;padding:40px">
-                <h1>Crypto Market Monitor</h1>
-                <p>无法连接监控页面。</p>
-                <p>当前地址：${monitorUrl}</p>
-                <p>备用地址：${FALLBACK_URL}</p>
-                <p>请确认服务已经启动，然后按 Ctrl+R 重试。</p>
-              </body>`
-            )}`
-          );
-        });
-    });
+    const showConnectionError = () => {
+      if (!mainWindow) {
+        return;
+      }
+
+      mainWindow.loadURL(
+        `data:text/html;charset=utf-8,${encodeURIComponent(
+          `<body style="background:#080d14;color:#dbe4ef;font-family:system-ui;padding:40px">
+            <h1>Crypto Market Monitor</h1>
+            <p>无法连接监控页面。</p>
+            <p>当前地址：${monitorUrl}</p>
+            ${isUsableUrl(FALLBACK_URL) ? `<p>备用地址：${FALLBACK_URL}</p>` : ""}
+            <p>请确认服务已经启动，然后按 Ctrl+R 重试。</p>
+          </body>`
+        )}`
+      );
+    };
+
+    const loadMonitor = () => {
+      if (!mainWindow) {
+        return;
+      }
+
+      mainWindow.loadURL(monitorUrl).catch(() => {
+        if (isUsableUrl(FALLBACK_URL)) {
+          mainWindow.loadURL(FALLBACK_URL).catch(showConnectionError);
+        } else {
+          showConnectionError();
+        }
+      });
+    };
+
+    mainWindow
+      .loadURL(LOADING_URL)
+      .then(loadMonitor)
+      .catch(showConnectionError);
 
     mainWindow.on("closed", () => {
       mainWindow = null;
