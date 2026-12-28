@@ -5162,6 +5162,13 @@ option {
   font-size: 14px;
 }
 
+.trade-mindset-factor strong small {
+  margin-left: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
 .trade-mindset-factor p {
   margin: 5px 0 0;
   color: #8e9bad;

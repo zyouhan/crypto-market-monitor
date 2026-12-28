@@ -200,8 +200,12 @@ export function buildMindsetScore(
 
   let pnlPenalty = 0;
 
-  if (pnl > 300) {
+  if (pnl > 700) {
     pnlPenalty = -20;
+  } else if (pnl > 500) {
+    pnlPenalty = -10;
+  } else if (pnl > 300) {
+    pnlPenalty = -5;
   } else if (pnl < -100) {
     pnlPenalty = -30;
   }
@@ -234,11 +238,15 @@ export function buildMindsetScore(
       value: `${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}`,
       penalty: pnlPenalty,
       detail:
-        pnl > 300
-          ? "收益超过 300，容易产生骄傲情绪"
-          : pnl < -100
-            ? "亏损超过 100，容易焦虑、自责"
-            : "收益在可控范围内"
+        pnl > 700
+          ? "收益超过 700，容易产生过度自信情绪"
+          : pnl > 500
+            ? "收益超过 500，容易滋生骄傲情绪"
+            : pnl > 300
+              ? "收益超过 300，注意控制情绪"
+              : pnl < -100
+                ? "亏损超过 100，容易焦虑、自责"
+                : "收益在可控范围内"
     },
     {
       key: "hold",

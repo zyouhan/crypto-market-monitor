@@ -652,6 +652,7 @@ export function TradesPanel() {
                     >
                       {factor.penalty > 0 ? "+" : ""}
                       {factor.penalty}
+                      <small>分</small>
                     </strong>
                     <p>{factor.detail}</p>
                   </div>
